@@ -9984,7 +9984,19 @@ void main(){
     LD.ui.onDriveStart();
     // the arrival: a walk from the chalet to the vehicle, unless it has been turned off or skipped
     if (LD.arrival && LD.arrival.wanted() && !opt.noArrival && LD.arrival.begin()) return;
-    LD.ui.toast('Welcome to ' + W.MAP.name + '. ' + W.WEATHER[weather].name + ', ' + GM.clock(d.hour) + '. Keep to the road and hold about 25 km/h: animals bolt from fast vehicles.' + (c.difficulty === 'beginner' ? ' On Beginner the vehicle will not go faster than ' + GM.BEGINNER_MAX_KMH + ' km/h.' : ''), 'info', 8);
+    LD.ui.toast(GM.welcomeText(), 'info', 8);
+  };
+  /* The line that opens every drive, in one place because it is said from two: here when the
+     drive starts at the vehicle, and from the arrival walk when the player gets in. It used to be
+     typed out twice, and that is how it came to tell the player to hold a speed the roads do not
+     allow -- four roads on Mongena and three on Knobthorn are signed 20 -- and to be wrong in
+     both copies at once. So it names no fixed number now: it points at the speedo, which already
+     carries the limit of the road under the wheels. */
+  GM.welcomeText = function () {
+    const d = GM.drive, c = GM.cfg;
+    return 'Welcome to ' + W.MAP.name + '. ' + W.WEATHER[d.weather].name + ', ' + GM.clock(d.hour)
+      + '. Keep to the road and under the limit on the speedo: 20 to 25 km/h is the best spotting speed, and animals bolt from fast vehicles.'
+      + (c.difficulty === 'beginner' ? ' On Beginner the vehicle will not go faster than ' + GM.BEGINNER_MAX_KMH + ' km/h.' : '');
   };
   GM.envNow = function () {
     const d = GM.drive, c = GM.cfg, S = W.SEASONS[c.season];
@@ -13650,7 +13662,10 @@ void main(){
       + (s.ending ? '<div class="held" style="border-left:4px solid #b5422e;padding:.7rem .9rem;margin:0 0 1rem"><h3 class="lab" style="margin:0 0 .35rem">' + esc(s.ending.title) + '</h3><p style="margin:0 0 .5rem">' + esc(s.ending.what) + '</p><p style="margin:0 0 .5rem"><strong>You should have:</strong> ' + esc(s.ending.should) + '</p>' + (s.ending.fact ? '<p class="fine" style="margin:0">' + esc(s.ending.fact) + '</p>' : '') + '</div>' : '')
       + '<div class="sum-top"><div><p class="kicker">' + (s.reason === 'time' ? 'The gates have closed' : s.ending ? esc(s.ending.title) : 'Drive ended') + ' · ' + esc(GM.DIFFS[c.difficulty].name) + ' · ' + esc(GM.MODES[c.mode].name) + ' · ' + esc(W.SEASONS[c.season].name) + ' · ' + esc(GM.SLOTS[c.slot].name.toLowerCase()) + ' · ' + esc(W.WEATHER[s.weather].name.toLowerCase()) + '</p>'
       + '<h2 id="sum-h" class="sr-only">Drive summary</h2><div class="bigscore">' + s.total + '</div><div class="rank">' + esc(s.rank) + (s.newBest ? ' · new best' : '') + '</div>' + (s.rankHeld ? '<p class="held">Your score would earn a higher rank, but rank also depends on conduct. Drive more gently next time.</p>' : '') + '</div>'
-      + '<div><div class="stars" role="img" aria-label="Conduct: ' + s.stars + ' out of 5">' + stars + '</div><p><strong>Conduct: ' + esc(s.conduct) + '.</strong> ' + (s.penTotal === 0 ? 'No penalties. The animals barely knew you were there.' : s.penTotal + ' points lost to ' + s.incidents.length + ' incident' + (s.incidents.length === 1 ? '' : 's') + '.') + '</p></div></div>';
+      // A brief overspeed logs an incident at 0.8 s but only costs a point at 2 s, so penTotal can
+      // be 0 while the Conduct section below lists incidents. Keyed on penTotal alone, this line
+      // congratulated the player directly above their own charge sheet.
+      + '<div><div class="stars" role="img" aria-label="Conduct: ' + s.stars + ' out of 5">' + stars + '</div><p><strong>Conduct: ' + esc(s.conduct) + '.</strong> ' + (s.incidents.length === 0 ? 'No penalties. The animals barely knew you were there.' : s.penTotal === 0 ? s.incidents.length + ' incident' + (s.incidents.length === 1 ? '' : 's') + ', but nothing that cost a point.' : s.penTotal + ' points lost to ' + s.incidents.length + ' incident' + (s.incidents.length === 1 ? '' : 's') + '.') + '</p></div></div>';
     html += '<div class="stat"><div><b>' + s.entries.length + '</b><span>sightings logged</span></div><div><b>' + s.correct + '</b><span>correct species</span></div><div><b>' + s.partial + '</b><span>genus or family credit</span></div><div><b>' + s.mammals + ' + ' + s.birds + (s.reptiles ? ' + ' + s.reptiles : '') + '</b><span>mammal and bird' + (s.reptiles ? ' and reptile' : '') + ' species</span></div><div><b>' + s.detailRight + '/' + s.detailTried + '</b><span>details judged well</span></div><div><b>' + s.km.toFixed(1) + ' km</b><span>driven, average ' + Math.round(s.avgKmh) + ' km/h</span></div><div><b>' + s.stoppedMin.toFixed(1) + ' min</b><span>stopped and watching</span></div></div>';
     if (s.photo && s.photo.best && s.photo.best.score > 0) { const b = s.photo.best; html += '<figure class="ph-best"><img src="' + (b.url || (b.url = b.canvas.toDataURL('image/jpeg', 0.88))) + '" alt="Your best photograph of the drive"><figcaption><b>Best photograph</b> · ' + '★'.repeat(b.stars) + ' · ' + b.score + '/100 · ' + esc(LD.photo.fmtT(b.settings.t)) + ' s, ' + esc(LD.photo.fmtN(b.settings.N)) + ', ' + esc(LD.photo.fmtISO(b.settings.iso)) + '</figcaption></figure>'; }
     html += '<div class="cols"><section><h3 class="lab">Score sheet</h3><table class="ledger"><tbody>'
@@ -14758,8 +14773,7 @@ void main(){
     const d = GM.drive;
     if (!d) return;
     const GD = LD.guide;
-    LD.ui.toast('Welcome to ' + W.MAP.name + '. ' + W.WEATHER[d.weather].name + ', ' + GM.clock(d.hour) + '. Keep to the road and hold about 25 km/h: animals bolt from fast vehicles.'
-      + (GM.cfg.difficulty === 'beginner' ? ' On Beginner the vehicle will not go faster than ' + GM.BEGINNER_MAX_KMH + ' km/h.' : ''), 'info', 8);
+    LD.ui.toast(GM.welcomeText(), 'info', 8);
     if (GD) GD.say('Morning. I am ' + GD.NAME + ', I will be driving you today. Sit where you like — the back row sees over the bonnet. Tell me when you want to stop and I stop.', 11);
     LD.ui.announce('In the vehicle');
   }
