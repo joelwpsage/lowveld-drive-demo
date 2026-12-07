@@ -12859,7 +12859,7 @@ void main(){
     $('mini').addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); GM.action('map'); } });
     $('sheet-close').addEventListener('click', () => GM.closeOverlay());
     $('sheet').addEventListener('keydown', trapFocus);
-    $('hud-prompt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ph) { if (GM.state === 'drive' && !GM.overlay) LD.photo.handle(b.dataset.ph); } else if (b.dataset.dg) { LD.danger.handle(); } else if (b.dataset.trk) { LD.tracks.read(); } else if (b.dataset.arr) { if (b.dataset.arr === 'skip') LD.arrival.skip(false); else if (b.dataset.arr === 'in') LD.arrival.mount(false); else if (b.dataset.arr === 'crouch') LD.arrival.toggleCrouch(); else LD.arrival.handle(); } else if (b.dataset.vet) GM.action('special'); else GM.action('identify'); });
+    $('hud-prompt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ph) { if (GM.state === 'drive' && !GM.overlay) LD.photo.handle(b.dataset.ph); } else if (b.dataset.dg) { LD.danger.handle(b.dataset.dg); } else if (b.dataset.trk) { LD.tracks.read(); } else if (b.dataset.arr) { if (b.dataset.arr === 'skip') LD.arrival.skip(false); else if (b.dataset.arr === 'in') LD.arrival.mount(false); else if (b.dataset.arr === 'crouch') LD.arrival.toggleCrouch(); else LD.arrival.handle(); } else if (b.dataset.vet) GM.action('special'); else GM.action('identify'); });
     // on-screen controls
     for (const b of $('touch').querySelectorAll('[data-hold]')) {
       const a = b.dataset.hold;
@@ -17529,6 +17529,7 @@ void main(){
   DG.reset = function () {
     DG.live = null; DG.near = null; DG.shake = 0; DG.pts = 0; DG.log = [];
     DG.burrows = []; DG.snares = []; DG.dirty = true; DG.coolUntil = 0; DG.said = {}; DG.windTold = 0;
+    DG.bitten = null;
     resetWind();
     free();
     for (const sc of DG.SCENARIOS) { sc.sT = 0; sc.eT = 0; if (sc.reset) sc.reset(); }
@@ -17832,13 +17833,18 @@ void main(){
     if (v) resolveStage(v);
   }
   /** the action key / HUD button: the player choosing to do something about what is in front of them */
-  DG.handle = function () {
+  /** `what` is the HUD button's own name, so one beat can offer more than one thing to do -- the
+   *  snakebite kit needs a RIGHT action and a WRONG one on screen together, and a single action
+   *  key cannot offer a choice. The keyboard's action key arrives as undefined, which every
+   *  existing `act` already ignores. */
+  DG.handle = function (what) {
     const AR = LD.arrival;
-    if (!AR || !AR.on || AR.mode !== 'roam') return false;
+    // a holding sequence keeps the action key after the player boards: that is the point of it
+    if (!AR || ((!AR.on || AR.mode !== 'roam') && !(DG.live && DG.live.sc.holds))) return false;
     // A live beat owns the action key. It returns true to mean "I took it" -- not a situation
     // object, which is what the scan-level act(AR) below returns.
     const st = liveStage();
-    if (st && st.act && st.act(DG.live.sit)) return true;
+    if (st && st.act && st.act(DG.live.sit, what)) return true;
     const livePrio = DG.live ? (DG.live.sc.prio || 50) : 999;
     for (const sc of DG.SCENARIOS) {
       if (!sc.act || (sc.prio || 50) >= livePrio) continue;
@@ -19393,7 +19399,18 @@ void main(){
       };
     },
     wrong(sit) {
+      // THE HANDOVER, and it is conditional on purpose. While nothing consumes the bite this
+      // scenario must end the drive, because `end: false` on its own would be the one outcome
+      // that is definitely false -- envenomated, and the game shrugs and carries on with a toast.
+      // Asking whether a consumer is registered means `snake` stays correct standalone for ever
+      // and the two commits can land in either order. It goes through RESOLVING, never through
+      // pre-emption: abort() skips wrong() entirely, so a flag set here would never exist.
+      // The group travels with it because the first beat is "get away from it" and that needs to
+      // know where "it" is.
+      const staged = DG.SCENARIOS.some((q) => q.id === 'snakebite');
+      if (staged && GM.drive) DG.bitten = { g: sit.g, at: GM.drive.elapsed, d0: sit.d0 };
       return {
+        end: staged ? false : undefined,
         title: 'Bitten by a puff adder',
         what: 'You kept walking into it. There was no rearing, no noise and no second warning — a puff adder strikes sideways from the coil, faster than you can lift a foot, and it was into your leg before you saw it move.',
         should: 'Have stopped dead the moment it was called, looked at where your feet were, and then backed out the way you came in and gone round it WIDE. Never walk on past one, never step over one, and never try to move it: stepping over is how the bites above the ankle happen.',
@@ -19407,6 +19424,349 @@ void main(){
     prompt(sit) {
       return '<span class="board" style="color:#ffd7cf">FREEZE — PUFF ADDER'
         + '<span class="q"> · ' + (sit.dd < 1.8 ? 'at your feet' : Math.round(sit.dd) + ' m') + ' · then back off wide</span></span>';
+    },
+  });
+
+  /* ================= scenario 12: the bite you survive =================
+     The sequence the puff adder makes possible, and the first staged scenario in the game.
+
+     EVERY CLINICAL CLAIM IN HERE IS FROM A SOURCED NOTE, NOT FROM MEMORY, and if you change a
+     line of it go and read that note first: `snakebite-first-aid-sources.md`, traced to the two
+     2023 South African Snakebite Symposium consensus papers (the layperson one and the hospital
+     one), the African Snakebite Institute, and the WHO. WPS puts this game in front of rangers.
+     Snakebite first aid is counterintuitive in exactly the way that makes confident guessing
+     dangerous, and the headline is this:
+
+         THE TREATMENT THAT IS CORRECT FOR A MAMBA IS THE ONE THAT COSTS YOU A LEG AFTER A PUFF
+         ADDER. ASI, verbatim: "Never use a pressure bandage for a cytotoxic bite."
+
+     Pressure immobilisation presses on the lymphatic system to slow absorption. That is right for
+     a neurotoxin that will stop your breathing and does nothing to the limb. It is the opposite
+     of useful when the venom's whole action is to digest the limb it is sitting in: all you have
+     done is hold it there. WHO limits the technique to neurotoxic snakes that do not cause local
+     swelling, for that reason in those words. A puff adder is a viper and its venom is
+     predominantly cytotoxic. Stage 2 is the whole scenario and that is why.
+
+     The subtler half, which reverses older advice and is four years newer than most of what a
+     player will have read: DO NOT SPLINT IT EITHER. The 2022 consensus says "limb mobilisation
+     for suspected cytotoxic bites, in line with newer evidence showing less cytotoxicity if
+     mobility is maintained". The limb is kept gently moving, at HEART level -- not raised, since
+     "do not elevate limbs excessively, it increases the spread of venom". The person is kept
+     still; the limb is not strapped down.
+
+     THE CAMERA IS A MEDICAL INSTRUMENT, and this is the part that earns the scenario its place in
+     a photography game rather than merely allowing it. A hospital gives antivenom for a
+     "positively identified puff adder bite AND evidence of severe progressive cytotoxicity" --
+     but an UNIDENTIFIED bite has to clear far harder bars first: whole foot swollen inside an
+     hour, swelling past the knee in under six. Without an ID you wait to get sicker. And the
+     patient's own word does not count: "snake identification by patients has been studied in SA,
+     and is notoriously unreliable." So a photograph is the only identification a bitten person
+     can produce that a hospital will trust, and the only one that does not involve touching the
+     snake. The camera they have been scoring points with all morning is, for ten seconds, the
+     most useful object they are carrying.
+
+     IT IS NOT A GAME OVER, and that is a deliberate medical decision rather than a kindness. SA
+     hospital mortality from snakebite runs 0-5%; necrosis at the bite about 10%, permanent
+     morbidity 2-3%, and a fifth of bites deliver no venom at all. Most southern African snakebite
+     deaths are mamba and Cape cobra, not adders. Ending the drive would teach that a puff adder
+     bite kills you, which is false, and it would bury the true lesson: what it takes is tissue,
+     and only if the next hour goes wrong. So the player lives, the morning is over, somebody else
+     drives, and the drive runs on changed.
+
+     ONE HONESTY THE SOURCES INSIST ON: the identification must never delay anything. "A balance
+     should be struck between snake identification and the syndromic approach" -- treatment goes
+     on the clinical picture whether or not anyone knows the species. The photograph is worth
+     seconds, not minutes, and the `identify` beat's window says so. */
+  const BITE_CLEAR = 6;       // metres of daylight that counts as away from it
+  const BITE_AGAIN = 1.4;     // back inside this and it bites again: the "illegitimate" bite
+  const BITE_WALK = 12;       // metres walked on a bitten leg before the beat is lost
+
+  /** where the snake is now, or null if it has gone. Guarded because the sequence outlives it. */
+  function biteSnake(sit) {
+    const WL = LD.wild;
+    if (!WL || !sit.g || WL.groups.indexOf(sit.g) < 0) return null;
+    const AR = LD.arrival;
+    return nearestMember(sit.g, AR.x, AR.z);
+  }
+  /** how far the player is from it, or Infinity once it is gone or they are off their feet */
+  function biteDist(sit) {
+    const AR = LD.arrival, m = biteSnake(sit);
+    if (!m || !AR || !AR.on) return Infinity;
+    return Math.hypot(m.x - AR.x, m.z - AR.z);
+  }
+
+  DG.define({
+    id: 'snakebite',
+    name: 'A puff adder bite',
+    // In FRONT of `snake` at 5. The scan loop drops the live scenario for anything with a lower
+    // prio number: a twelve-second scenario survives that and a four-minute one does not.
+    prio: 4,
+    always: true,
+    // Without this the engine aborts the sequence the instant the player gets into the vehicle --
+    // which is the CORRECT answer to a snakebite, so it would die exactly when they get it right.
+    holds: true,
+    scanEvery: 0.2,
+    cool: 300,
+    reset() { DG.bitten = null; },
+    scan() {
+      const b = DG.bitten;
+      if (!b) return null;
+      DG.bitten = null;                 // taken: this fires once per bite, never twice
+      return { g: b.g, at: b.at, moved: 0, still: 0, walked: 0 };
+    },
+    begin(sit) {
+      DG.shake = Math.max(DG.shake, 0.8);
+      LD.ui.announce('Bitten. Get away from it first.');
+      guideSay('It has got you. Listen to me and do exactly what I say, in order — you are going to be fine, '
+        + 'but the next hour decides how much of that leg you keep. First: get AWAY from it, before anything else.', 13);
+    },
+    stages: [
+      /* ---- 0. away from it, and do not go back ---- */
+      {
+        id: 'back', window: 16,
+        begin(sit) { sit.px = undefined; sit.pz = undefined; sit.awayPeak = 0; },
+        tick(sit) {
+          const AR = LD.arrival;
+          if (!AR || !AR.on) return 'right';          // they got straight into the vehicle: clear of it
+          sit.moved += Math.hypot(AR.x - (sit.px === undefined ? AR.x : sit.px), AR.z - (sit.pz === undefined ? AR.z : sit.pz));
+          sit.px = AR.x; sit.pz = AR.z;
+          const dd = biteDist(sit);
+          if (dd > sit.awayPeak) sit.awayPeak = dd;
+          // GOING BACK means going BACK, and the first version did not say so. The bite happens
+          // with the player standing on the snake, so `dd` is about zero at the moment this beat
+          // begins -- and a bare "inside 1.4 m is the second bite" killed them on frame one,
+          // while they were holding the key that walks away. The `limb` trap wearing the other
+          // face: not a threshold they cannot reach, one they cannot escape. So the second strike
+          // only arms once they have been clear of arm's reach at all.
+          if (sit.awayPeak > 3 && dd < BITE_AGAIN) return 'wrong';
+          if (sit.moved > 2 && dd > BITE_CLEAR) return 'right';
+          return null;
+        },
+        // somebody visibly walking away is not failed for being slow about it
+        hold() { const AR = LD.arrival; return !!(AR && AR.on && Math.abs(AR.speed) > 0.3); },
+        prompt(sit) {
+          const dd = biteDist(sit);
+          return '<span class="board" style="color:#ffd7cf">BITTEN — GET AWAY FROM IT<span class="q"> · '
+            + (dd === Infinity ? 'clear' : Math.round(dd) + ' m') + '</span></span>';
+        },
+        right() {
+          return {
+            pts: 40, title: 'Got clear of the snake',
+            line: 'Good. Far enough. It has no interest in following you — it never did. Now stand still and let me think for ten seconds.',
+          };
+        },
+        wrong(sit) {
+          // Going BACK to it is the one beat in this sequence that can kill, and the sources are
+          // unambiguous about why: a bite taken walking is "legitimate", a bite taken going back
+          // to catch or kill the thing is "illegitimate", and it is the second one that does it.
+          const back = sit.awayPeak > 3 && biteDist(sit) < BITE_AGAIN;
+          if (!back) {
+            return {
+              title: 'Stayed standing over it',
+              line: 'You have not moved. It is still there, a stride from your boot, and everything else we do is pointless while that is true.',
+              should: 'Move away from the snake first, five metres or more, before you do anything else at all. It will not follow you.',
+            };
+          }
+          return {
+            end: true,
+            title: 'Went back to the snake',
+            what: 'You went back to it — to move it, or to get a better look, or to make sure of it. It was still coiled and still loaded, and the second strike went in above the first.',
+            should: 'Have walked away and never gone back. South African snakebite guidance splits bites into two kinds: a LEGITIMATE bite, where somebody unknowingly steps near a snake, and an ILLEGITIMATE one, taken when a person sees a snake and then tries to catch, kill or otherwise interact with it. The first one is bad luck. The second is a decision, and two doses of cytotoxic venom in one leg is not a thing to survive twice.',
+            fact: 'If you need it identified, photograph it from where you are standing. Never pick it up, never kill it, and never handle one that looks dead — the advice exists because people are bitten doing all three every year.',
+          };
+        },
+      },
+      /* ---- 1. the photograph, which is the identification ---- */
+      {
+        id: 'identify', window: 24,
+        begin(sit) {
+          const d = GM.drive;
+          sit.photos0 = d && d.photos ? d.photos.length : 0;
+          guideSay('Now — while you can still hold the camera steady. PHOTOGRAPH IT, from where you are. Do not go closer. '
+            + 'A picture of that snake is worth more at the hospital than anything either of us can say.', 12);
+        },
+        tick(sit) {
+          const d = GM.drive;
+          if (!d || !d.photos) return null;
+          for (let i = sit.photos0; i < d.photos.length; i++) {
+            const ph = d.photos[i];
+            if (ph && ph.subj && ph.subj.id === 'puffadder') return 'right';
+          }
+          return null;
+        },
+        // the camera being up means they are mid-action -- the `limb` trap, one beat down
+        hold() { return !!(LD.photo && LD.photo.on); },
+        prompt() {
+          const keys = IN.bound('photo') && IN.bound('identify')
+            ? ' · ' + esc(IN.label('photo')) + ' then ' + esc(IN.label('identify')) : '';
+          return '<span class="board" style="color:#ffe9cf">PHOTOGRAPH THE SNAKE<span class="q"> · from here'
+            + keys + '</span></span>';
+        },
+        right() {
+          return {
+            pts: 120, title: 'Photographed the snake that bit you',
+            line: 'That picture is the single most useful thing you have done since it happened, and you will not think so until you are in the hospital.',
+            fact: 'A hospital gives antivenom for a POSITIVELY IDENTIFIED puff adder bite plus evidence of spreading cytotoxicity. Without an identification the bar is far higher — the whole foot swollen inside an hour, or past the knee in six — so an unidentified patient waits to get sicker before being treated. And your own word for it does not count: patient identification of snakes in South Africa is on record as notoriously unreliable. The photograph is the only ID you can carry in that a doctor will act on.',
+          };
+        },
+        wrong() {
+          return {
+            title: 'No photograph of the snake',
+            line: 'No picture. It is not the end of the world and it is going to cost you time at the other end.',
+            should: 'Have photographed it from where you stood — never closer, and never by catching it. An identified puff adder bite gets antivenom on evidence of spreading damage; an unidentified one has to clear much harder criteria first, so you wait and get worse while they watch you.',
+          };
+        },
+      },
+      /* ---- 2. the kit. THIS IS THE SCENARIO. ---- */
+      {
+        id: 'kit', window: 22,
+        begin() {
+          guideSay('Open the kit. Rings, watch, anklet, boot — everything tight, OFF that leg NOW, before it swells. '
+            + 'And listen to me: do NOT put a bandage on it.', 13);
+        },
+        // Two things on screen and only one of them right. A single action key cannot offer a
+        // choice, which is why DG.handle now carries the button's own name.
+        act(sit, what) {
+          if (what === 'bandage') { sit.reached = true; return true; }
+          if (what === 'kit') { sit.stripped = true; return true; }
+          LD.ui.toast('Two things in that kit, and only one of them helps. Choose.', 'info', 5);
+          return true;
+        },
+        tick(sit) { return sit.stripped ? 'right' : sit.reached ? 'wrong' : null; },
+        prompt() {
+          return '<button type="button" class="board" data-dg="kit">Rings and watch off</button>'
+            + '<button type="button" class="board" data-dg="bandage">Pressure bandage on the leg</button>'
+            + '<span class="drone-hud">THE BITE IS SWELLING</span>';
+        },
+        right() {
+          return {
+            pts: 150, title: 'Got the rings off and left the bandage in the bag',
+            line: 'Rings off, watch off, boot off. And no bandage — well done, that is the one everybody gets wrong.',
+            fact: 'A pressure bandage is correct for a black mamba or a Cape cobra, whose venom stops your breathing and does nothing to the limb. A puff adder is a viper and its venom digests tissue, so a bandage holds it against the leg: "never use a pressure bandage for a cytotoxic bite". Swelling runs five to ten centimetres an hour, which is why a ring left on has to be cut off — or costs the finger.',
+          };
+        },
+        wrong(sit) {
+          if (sit.reached) {
+            return {
+              title: 'Put a pressure bandage on a cytotoxic bite',
+              line: 'Take it OFF. I know what you were taught. Not for this snake — all you have done is hold the venom against the leg.',
+              should: 'Have stripped the rings, watch and boot off instead and left the bandage in the bag. Pressure immobilisation is for neurotoxic bites — black mamba, Cape cobra — where the venom goes for your breathing and leaves the limb alone. A puff adder is a viper: the venom destroys tissue where it sits, and a bandage keeps it there. The guidance is one sentence long: never use a pressure bandage for a cytotoxic bite.',
+              fact: 'Do not splint it either, which reverses what most people were taught. The 2022 South African consensus moved to keeping a cytotoxic limb gently MOBILE, on newer evidence showing less tissue damage when it keeps moving — held at heart level, not raised, because elevating it spreads the venom faster.',
+            };
+          }
+          return {
+            title: 'Left the rings on a swelling leg',
+            line: 'Too slow. That ankle is already going up and the boot is not coming off easily now.',
+            should: 'Have got everything tight off the limb the moment you sat down — rings, watch, bangles, boot. Swelling runs five to ten centimetres an hour and anything circumferential becomes a tourniquet without anybody deciding to apply one.',
+          };
+        },
+      },
+      /* ---- 3. do not walk it off ---- */
+      {
+        id: 'carry', window: 15,
+        begin() {
+          guideSay('Now SIT. Keep the leg at the level of your heart — not up on a rock, level. '
+            + 'Move it gently if you like, but you do not walk anywhere. I am bringing the vehicle to you.', 12);
+        },
+        tick(sit, dt) {
+          const AR = LD.arrival;
+          if (!AR || !AR.on) return 'right';          // already off their feet and being driven
+          if (Math.abs(AR.speed) < 0.3) sit.still += dt;
+          else { sit.walked += Math.abs(AR.speed) * dt; sit.still = 0; }
+          if (sit.walked > BITE_WALK) return 'wrong';
+          return sit.still > 4 ? 'right' : null;
+        },
+        prompt(sit) {
+          return '<span class="board" style="color:#ffe9cf">SIT DOWN — DO NOT WALK<span class="q"> · leg at heart level</span></span>';
+        },
+        right() {
+          return {
+            pts: 90, title: 'Sat still and let the vehicle come',
+            line: 'That is it. Still, calm, leg level. Every bit of exertion moves that venom along faster, and there is nothing waiting for you up the road that is worth it.',
+          };
+        },
+        wrong() {
+          return {
+            title: 'Walked on a bitten leg',
+            line: 'Stop walking. Every step is pushing it further up the leg and you are not getting there faster than the vehicle will.',
+            should: 'Have sat down where you were and let yourself be carried or driven. A bitten person is moved as little as possible — the limb kept gently mobile and at heart level, the person kept still. Walking it off is how a bite that was going to cost tissue starts costing more of it.',
+          };
+        },
+      },
+      /* ---- 4. out, which is the only treatment there is out here ---- */
+      {
+        id: 'out', window: 36,
+        /* SIPHO BRINGS THE VEHICLE, and that is a fix rather than a flourish. The beat before
+           this one tells the player not to walk on a bitten leg, which is what the sources say;
+           then making them walk a hundred metres back to the Land Cruiser would contradict it in
+           the same breath, and would also be the `limb` trap -- a threshold they cannot reach
+           inside any honest window, since `AR.mount` needs them within BOARD_D of it. A guide
+           whose client has just been bitten goes and gets the vehicle. So it arrives, on the
+           nearest road if there is one, and the beat is only ever about getting in. */
+        begin(sit) {
+          const AR = LD.arrival;
+          if (AR && AR.on && Math.hypot(AR.x - V.x, AR.z - V.z) > AR.BOARD_D) {
+            // a few metres off, inside boarding range, on the road side if there is a road near
+            const r = AR.BOARD_D - 2.5;
+            const rn = W.roadNear(AR.x, AR.z, 60);
+            const a0 = rn ? U.headingTo(rn.x - AR.x, rn.z - AR.z) : Math.random() * U.TAU;
+            for (let k = 0; k < 8; k++) {
+              const a = a0 + k * (U.TAU / 8);
+              const bx = AR.x + U.hx(a) * r, bz = AR.z + U.hz(a) * r;
+              if (!W.inBounds(bx, bz, 10) || W.waterDepthAt(bx, bz) > -0.3) continue;
+              V.x = bx; V.z = bz; V.y = W.heightAt(bx, bz);
+              V.heading = U.headingTo(AR.x - bx, AR.z - bz);
+              V.speed = 0; V.cruise = 0; V.engineOn = true;
+              break;
+            }
+          }
+          guideSay('Vehicle is alongside you — do not get up until it is. In you get, and we radio ahead so the '
+            + 'hospital has the antivenom drawn up before we arrive. That is the whole of the treatment, and none of it is in my bag.', 12);
+        },
+        tick() {
+          const AR = LD.arrival;
+          return (!AR || !AR.on || AR.mode !== 'roam') ? 'right' : null;
+        },
+        prompt() {
+          const AR = LD.arrival;
+          const near = AR && AR.canBoard && AR.canBoard();
+          if (!near) return '<span class="board" style="color:#ffe9cf">THE VEHICLE IS COMING TO YOU<span class="q"> · stay where you are</span></span>';
+          return '<button type="button" class="board" data-arr="in">Get in — we are driving'
+            + (IN.bound('foot') ? ' <span class="q">' + esc(IN.label('foot')) + '</span>' : '') + '</button>';
+        },
+        right() {
+          return {
+            pts: 110, title: 'Evacuated',
+            line: 'Good. Sit back. Hospital in under two hours and they will have it ready.',
+            fact: 'Antivenom is given intravenously, in a hospital, by a doctor — not out of a backpack. It causes anaphylaxis often enough that it needs adrenaline and an airway standing by, which is why nobody carries it in the field. It is also never too late: it still works hours later, and it limits further tissue damage rather than reversing what is done. That is the argument for speed, stated honestly.',
+          };
+        },
+        wrong() {
+          return {
+            title: 'Stayed out on foot',
+            line: 'We have to go. There is nothing out here that helps and the clock is on the leg.',
+            should: 'Have got into the vehicle. The only treatment for a serious bite is at a hospital that stocks antivenom, and the whole of field first aid is getting there without making it worse.',
+          };
+        },
+      },
+    ],
+    cancel(sit, v) {
+      const g = sit.g, d = GM.drive;
+      if (g && d) g.snakeUntil = d.elapsed + 600;     // that adder is done with you for this drive
+    },
+    finish(sit) {
+      const got = sit.tally.filter((x) => x.verdict === 'right').length;
+      const n = sit.tally.length;
+      const well = got >= 4;
+      return {
+        result: got >= 3 ? 'right' : 'wrong',
+        title: 'Bitten by a puff adder, and got out' + (well ? ' well' : ''),
+        guide: well
+          ? 'You did that properly, and you should know how little of it was luck. You got away from it, you photographed it, you left the bandage in the bag, you sat down and you let me drive. That is the whole protocol and most people get two of the five.'
+          : 'You are alive and you are going to stay that way — most of this is survivable and a good deal of it is dry bites anyway. But go back over what we did out there, because the difference between keeping that leg and not is almost entirely in the hour after the bite.',
+        fact: 'The morning is over and somebody else is driving. Worth carrying away: a puff adder bite is survived far more often than not — South African hospital mortality from snakebite runs nought to five per cent, necrosis at the bite about one case in ten — and the identification you photographed is what decides how quickly they treat you. ' + got + ' of ' + n + ' right.',
+        pts: well ? 100 : 0,
+      };
     },
   });
 
@@ -22320,6 +22680,424 @@ void main(){
   };
   CT.suitAt.__reserveWrapped = true;
   RS.trapHooked = true;
+})();
+/* ==== src/95-cinema.js — the bush cinema at the camp: a screen under the trees ====
+   A real thing at real lodges: a screen rigged on gum poles at the edge of camp, canvas chairs in
+   rows, a fire at the back, and a projector on a table. Guests watch after dinner. Several
+   reserves run exactly this as the evening's conservation talk, which is the point of putting one
+   here: the drive teaches you to find and name animals, and this is where the reserve gets to tell
+   you what it is actually doing about them.
+
+   WHAT IT SHOWS. Wildlife Protection Solutions films. NONE ARE LOADED YET and the screen says so
+   in plain words rather than pretending. Everything needed to add one is here: see FILMS below for
+   the record shape, `dist/media/films/README.md` for the encoding and metadata rules, and
+   `films.json` for adding titles to a build that is already out without rebuilding it.
+
+   THESE FILMS ARE REAL, AND THE PANEL SAYS SO. `84-wildfilm.js` goes out of its way to label its
+   species clips as AI-generated, and `77-vet.js` goes out of its way to say its footage is real
+   WPS field footage. This is the second kind, and it has to be as clear about it as the vet panel
+   is, or the two claims quietly undermine each other.
+
+   NO POINTS. Lunch at the lodge scores, because choosing to stop costs you sightings and the game
+   wants that trade to be a real one. Watching a film is not a game action to be rewarded: paying
+   for it would turn a thing worth doing into a box to tick, and would make a player who sat
+   through a film for the score feel cheated when nothing happened. It costs no drive time either,
+   for the same reason the lodge lunch does not.
+
+   NOTHING OUTSIDE THIS FILE CHANGES. Every hook at the bottom calls the original first and then
+   adds this module's part, exactly as 93-camtrap.js does, so deleting this file deletes the
+   feature and nothing else. In a tree several sessions are editing at once that is not tidiness,
+   it is the difference between a feature and a merge conflict. */
+'use strict';
+(function () {
+  const LD = window.LD, U = LD.U, M = LD.M, Geo = LD.Geo, G = LD.gfx, W = LD.world, V = LD.veh, IN = LD.input, GM = LD.game;
+  const CIN = LD.cinema = {};
+  const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /** where the films live, beside the one-file build. Same convention as media/wild and the vet
+   *  clips: real files on disk, not data URLs, because a 200 MB data URL is not a web page. */
+  CIN.BASE = 'media/films/';
+
+  /* THE MANIFEST. Empty on purpose — the room is built, the seats are out, there is nothing to
+     show yet. A film is:
+
+       { id:      'kingfisher',                      // unique, stable, used as the DOM key
+         title:   'The Kingfisher and the Bullet Train',
+         blurb:   'One sentence. What the film is about, in the reserve's voice.',
+         minutes: 3,                                 // runtime, for the listing
+         mp4:     'kingfisher.mp4',                  // relative to CIN.BASE
+         poster:  'kingfisher.jpg' }                 // relative to CIN.BASE; optional but wanted
+
+     Add them here, or drop a films.json next to the MP4s (see CIN.load) to add titles to a build
+     that has already shipped. */
+  CIN.FILMS = [];
+
+  /** Films added after the build, for a copy of the game already on a server: media/films/films.json
+   *  holding the same records. It is OPTIONAL and its absence is not an error — a game opened from
+   *  file:// cannot fetch at all, and every test in this repo opens it from file://, so a version
+   *  that treated a failed fetch as a problem would be broken in the only way anyone runs it. */
+  CIN.load = function () {
+    if (CIN.loading || typeof fetch !== 'function') return;
+    /* Asked for over file://, Chrome refuses the fetch AND logs its own console error, which no
+       catch of ours can swallow. Every suite in this repo opens the game from disk and several
+       assert that the console is clean, so an unconditional attempt would print an error on every
+       run of the game forever. Ask only where an answer is possible. */
+    if (!/^https?:$/.test(location.protocol)) return;
+    CIN.loading = true;
+    let r;
+    try { r = fetch(CIN.BASE + 'films.json', { cache: 'no-cache' }); } catch (e) { return; }
+    if (!r || !r.then) return;
+    r.then((res) => (res && res.ok ? res.json() : null))
+      .then((list) => {
+        if (!Array.isArray(list) || !list.length) return;
+        CIN.FILMS = list.filter((f) => f && f.id && f.title && f.mp4);
+        if (GM.overlay === 'cinema') CIN.render(document.getElementById('sheet-body'));
+      })
+      .catch(() => { /* no films.json, or not served over http. The built-in list stands. */ });
+  };
+
+  /* ================================================================= where it is
+     Inside the camp and off to one side of the chalet row, which is where a lodge really puts one:
+     far enough from the rooms that a film does not keep anyone awake, close enough to walk back in
+     the dark. 87-arrival.js documents the frame every camp in this game is built on — the gate
+     faces out along -z, so +z is deeper into the grounds. A map may override the whole thing with
+     MAP.cinema: {x, z} if its camp is laid out differently. */
+  const OFFSET = { x: 34, z: 20 };
+  CIN.site = function () {
+    const MAP = W.MAP;
+    if (!MAP || !MAP.nodes || !MAP.nodes.camp) return null;
+    const c = MAP.nodes.camp;
+    const s = MAP.cinema || { x: c.x + OFFSET.x, z: c.z + OFFSET.z };
+    return { x: s.x, z: s.z, y: W.heightAt(s.x, s.z), name: MAP.cinemaName || 'The bush cinema' };
+  };
+
+  /** How close you have to be, and the two numbers it is pinned between.
+   *
+   *  BIG ENOUGH that the road reaches it. The screen stands about 39 m in from the camp node, and
+   *  the camp node is where Lodge Road ends, so a vehicle stopped at the top of the road is inside
+   *  this and nobody has to drive into camp — which would be off the road, and would charge a
+   *  conduct penalty for using a feature.
+   *
+   *  SMALL ENOUGH that it is not already in reach where the drive starts. The vehicle is parked
+   *  16 m outside the gate (87-arrival.js), 55 m off, and this prompt REPLACES the guide's: the
+   *  line that composes it in 80-ui.js drops "ask Sipho" whenever the lodge line is there, and
+   *  ours rides in on the lodge's. A cinema that announced itself at t=0 would do it by taking
+   *  Sipho's opening line away, which is a bad trade for a feature nobody has asked for yet. */
+  CIN.REACH = 45;
+
+  CIN.reset = function () { CIN.seen = false; CIN.watched = {}; };
+  CIN.reset();
+
+  /** null, or how far off you are. On foot or at the wheel; not while moving, and not from a boat,
+   *  a drone or a helicopter, none of which can sit down in a canvas chair. */
+  CIN.near = function () {
+    const s = CIN.site();
+    if (!s || !GM.drive || GM.state !== 'drive') return null;
+    if (LD.boat && LD.boat.on) return null;
+    if (LD.drone && LD.drone.on) return null;
+    if (LD.heli && LD.heli.on) return null;
+    if (LD.beanimal && LD.beanimal.on) return null;
+    const afoot = !!(LD.arrival && LD.arrival.on && LD.arrival.mode === 'roam');
+    if (!afoot && Math.abs(V.speed) > 0.6) return null;
+    const P = afoot ? LD.arrival : (GM.platform ? GM.platform() : V);
+    const d = Math.hypot(P.x - s.x, P.z - s.z);
+    return d < CIN.REACH ? { d, afoot } : null;
+  };
+
+  CIN.promptHtml = function () {
+    if (!CIN.near() || GM.overlay) return '';
+    const s = CIN.site();
+    return '<span class="board">' + esc(s.name) + '<span class="q"> · '
+      + (IN.lastDevice === 'keys' ? IN.label('special') + ' to see what is showing' : 'What is showing') + '</span></span>';
+  };
+
+  /** returns true when it took the keypress */
+  CIN.handle = function () {
+    if (!CIN.near()) return false;
+    GM.openOverlay('cinema');
+    return true;
+  };
+
+  /* ================================================================= the screen */
+  CIN.render = function (body) {
+    if (!body) return;
+    const s = CIN.site();
+    document.getElementById('sheet-title').textContent = (s && s.name) || 'The bush cinema';
+    if (CIN.playing) return renderPlaying(body);
+
+    const films = CIN.FILMS;
+    let h = '<p>A screen rigged on two gum poles at the top of the camp, canvas chairs in three curved rows, '
+      + 'and a fire pit at the back for the cold. The reserve shows a film here after dinner — not a nature '
+      + 'documentary for its own sake, but what is being done about the animals you spent the day looking at, '
+      + 'and by whom.</p>'
+      + '<p class="fine">Everything shown here is real footage from Wildlife Protection Solutions and the '
+      + 'reserves it works with. Nothing on this screen is generated.</p>';
+
+    if (!films.length) {
+      /* The empty state is the honest one and it is most of what this feature is today. It says what
+         is missing rather than showing an empty list and letting the player assume the thing is
+         broken, and it does not invent a title to look finished. */
+      h += '<p><strong>Nothing is showing yet.</strong> The cinema is built and the projector is set up, '
+        + 'but no films have been loaded into this copy of the game.</p>'
+        + '<p class="fine">When there are films, they appear here as a list you can sit down and watch, '
+        + 'and the screen keeps its place so you can come back to one.</p>'
+        + '<div class="row"><button type="button" class="btn primary" data-cin="close" data-autofocus>Back to the drive</button></div>';
+      body.innerHTML = h;
+      wireBody(body);
+      return;
+    }
+
+    h += '<p>Tonight’s programme:</p>';
+    for (const f of films) {
+      const watched = !!CIN.watched[f.id];
+      h += '<button type="button" class="rowbtn" data-cin="play:' + esc(f.id) + '">'
+        + '<b>' + esc(f.title) + '</b>'
+        + '<span class="q">' + (f.minutes ? esc(f.minutes) + ' min · ' : '') + esc(f.blurb || '')
+        + (watched ? ' · seen' : '') + '</span></button>';
+    }
+    h += '<p class="drone-keys">The gates do not close any sooner for sitting down. Watch as long as you like.</p>'
+      + '<div class="row"><button type="button" class="btn" data-cin="close">Back to the drive</button></div>';
+    body.innerHTML = h;
+    wireBody(body);
+  };
+
+  function renderPlaying(body) {
+    const f = CIN.playing;
+    const src = CIN.BASE + f.mp4, poster = f.poster ? CIN.BASE + f.poster : '';
+    body.innerHTML = '<figure class="wf-fig">'
+      + '<video class="wf-v" controls playsinline preload="metadata"' + (poster ? ' poster="' + esc(poster) + '"' : '') + '>'
+      + '<source src="' + esc(src) + '" type="video/mp4"></video>'
+      + '<figcaption>' + esc(f.title) + (f.minutes ? ' · ' + esc(f.minutes) + ' min' : '')
+      + ' · real footage, Wildlife Protection Solutions</figcaption></figure>'
+      + (f.blurb ? '<p>' + esc(f.blurb) + '</p>' : '')
+      + '<div class="row"><button type="button" class="btn primary" data-cin="back" data-autofocus>Back to the programme</button>'
+      + '<button type="button" class="btn" data-cin="close">Back to the drive</button></div>';
+    const v = body.querySelector('video');
+    if (v) { try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { /* autoplay refused: the controls are there */ }); } catch (e) { /* ditto */ } }
+    wireBody(body);
+  }
+
+  function wireBody(body) {
+    body.onclick = (e) => {
+      const b = e.target.closest('[data-cin]');
+      if (!b) return;
+      act(b.dataset.cin, body);
+    };
+  }
+
+  function act(cmd, body) {
+    if (cmd === 'close') { stop(); GM.closeOverlay(); return; }
+    if (cmd === 'back') { stop(); CIN.render(body || document.getElementById('sheet-body')); return; }
+    if (cmd.startsWith('play:')) {
+      const id = cmd.slice(5);
+      const f = CIN.FILMS.find((x) => x.id === id);
+      if (!f) return;
+      CIN.playing = f; CIN.watched[f.id] = true;
+      CIN.render(body || document.getElementById('sheet-body'));
+    }
+  }
+
+  /** Stop the video before the element goes away. A <video> left playing while its node is
+   *  discarded keeps its audio going behind the drive, which is the kind of bug you only hear. */
+  function stop() {
+    const v = document.querySelector('#sheet-body video');
+    if (v) { try { v.pause(); } catch (e) { /* already gone */ } }
+    CIN.playing = null;
+  }
+  CIN.stop = stop;
+
+  /* ================================================================= building it in the world
+     One Geo for the whole thing, built once per world and drawn with one mesh call. It is rebuilt
+     when W.obstacles is replaced, which is exactly when 41-worldgfx.js has rebuilt the world —
+     tying the cache to that object rather than to a map id means it can never go stale against a
+     rebuild this file does not know about. */
+  let geom = null, builtFor = null;
+  const mdl = M.create();
+
+  const WOOD = [0.37, 0.28, 0.19], POLE = [0.44, 0.35, 0.25], WHITE = [0.90, 0.90, 0.87];
+  const FRAME = [0.13, 0.13, 0.12], CANVAS = [0.30, 0.33, 0.28], STONE = [0.44, 0.42, 0.39];
+  const ASH = [0.22, 0.20, 0.18], STEEL = [0.30, 0.31, 0.32];
+
+  /** Which way a chair at (cx,cz) has to be turned to look at the screen.
+   *
+   *  Exposed because getting it wrong is invisible: the first version was `atan2(x0-cx, z0-cz)+PI`,
+   *  which is `atan2(cx-x0, cz-z0)` — the right answer with the x term negated. Every chair on the
+   *  centre line was correct and the outer ones splayed AWAY from the screen by a couple of
+   *  degrees, which no screenshot settles and nothing else would ever have caught.
+   *
+   *  A chair's front is its local -z. At yaw, local (0,-1) becomes world (sin, -cos), and that has
+   *  to equal the unit vector from the chair to the screen. */
+  CIN.chairYaw = (cx, cz, x0, z0) => Math.atan2(x0 - cx, cz - z0);
+
+  /** a canvas directors' chair; local -z is the front, so it looks the way chairYaw points it */
+  function chair(g, x, z, yaw) {
+    const y = W.heightAt(x, z);
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const at = (dx, dz) => [x + dx * c - dz * s, z + dx * s + dz * c];
+    for (const dx of [-0.26, 0.26]) for (const dz of [-0.24, 0.24]) {
+      const p = at(dx, dz);
+      g.tube([[p[0], y, p[1]], [p[0], y + 0.46, p[1]]], [0.028, 0.026], 4, WOOD);
+    }
+    const seat = at(0, 0);
+    g.box(seat[0], y + 0.47, seat[1], 0.60, 0.05, 0.52, CANVAS, U.mul3(CANVAS, 1.12));
+    const back = at(0, 0.26);
+    g.box(back[0], y + 0.76, back[1], 0.60, 0.42, 0.05, CANVAS, U.mul3(CANVAS, 1.08));
+    for (const dx of [-0.26, 0.26]) {
+      const p = at(dx, 0.26);
+      g.tube([[p[0], y + 0.44, p[1]], [p[0], y + 1.00, p[1]]], [0.028, 0.026], 4, WOOD);
+    }
+  }
+
+  function build() {
+    const s = CIN.site();
+    if (!s) return null;
+    const g = new Geo();
+    const x0 = s.x, z0 = s.z, y0 = s.y;
+
+    /* THE SCREEN. It stands at the site and faces -z, which is the way out of every camp in this
+       game (87-arrival.js), so a vehicle that has come up from the gate is already facing it. */
+    const HW = 4.3, SCRH = 2.45, SILL = 1.45;
+    for (const sd of [-1, 1]) {
+      const px = x0 + sd * (HW + 0.35), py = W.heightAt(px, z0);
+      g.tube([[px, py - 0.4, z0], [px, py + SILL + SCRH * 2 + 0.55, z0]], [0.14, 0.11], 6, POLE);
+      // a guy rope's worth of cross-brace, so the poles do not read as two sticks in the ground
+      g.box(px, py + 0.55, z0 + sd * 0.9, 0.09, 0.09, 1.9, POLE);
+    }
+    // the sheet itself, and a dark border so it reads as a screen and not a hole in the world
+    g.box(x0, y0 + SILL + SCRH, z0 + 0.06, HW * 2 + 0.5, SCRH * 2 + 0.5, 0.10, FRAME);
+    g.box(x0, y0 + SILL + SCRH, z0 - 0.02, HW * 2, SCRH * 2, 0.08, WHITE, U.mul3(WHITE, 1.03));
+    // speakers on short poles either side, angled in at the rows
+    for (const sd of [-1, 1]) {
+      const px = x0 + sd * (HW + 1.9), py = W.heightAt(px, z0 - 1.2);
+      g.tube([[px, py, z0 - 1.2], [px, py + 1.85, z0 - 1.2]], [0.06, 0.055], 5, STEEL);
+      g.box(px, py + 2.05, z0 - 1.2, 0.30, 0.44, 0.26, FRAME, U.mul3(FRAME, 1.4));
+    }
+    // a low stone plinth the poles stand on, which is what stops the screen looking like it floats
+    g.box(x0, y0 + 0.14, z0 + 0.2, HW * 2 + 2.2, 0.28, 1.4, STONE, U.mul3(STONE, 1.1));
+
+    /* THE SEATING. Three curved rows, fanned so every chair looks at the middle of the screen
+       rather than straight down -z, which is what a row of chairs actually does. */
+    const rows = [{ dz: -7.5, n: 6, w: 1.25 }, { dz: -10.2, n: 7, w: 1.28 }, { dz: -13.0, n: 8, w: 1.30 }];
+    for (const r of rows) {
+      for (let i = 0; i < r.n; i++) {
+        const sx = (i - (r.n - 1) / 2) * r.w;
+        const cx = x0 + sx, cz = z0 + r.dz - Math.abs(sx) * 0.10;   // the curve
+        chair(g, cx, cz, CIN.chairYaw(cx, cz, x0, z0));
+      }
+    }
+
+    /* THE FIRE, behind the back row, where it warms people without blinding them. Cold, because a
+       drive runs between dawn and late afternoon and there is no one here to light it. */
+    const fx = x0, fz = z0 - 16.5, fy = W.heightAt(fx, fz);
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * U.TAU, r = 1.15;
+      const sx = fx + Math.cos(a) * r, sz = fz + Math.sin(a) * r;
+      g.box(sx, W.heightAt(sx, sz) + 0.11, sz, 0.34, 0.24, 0.30, STONE, U.mul3(STONE, 1.12));
+    }
+    g.box(fx, fy + 0.04, fz, 1.9, 0.08, 1.9, ASH);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * U.TAU + 0.4;
+      g.tube([[fx + Math.cos(a) * 0.7, fy + 0.07, fz + Math.sin(a) * 0.7], [fx, fy + 0.42, fz]], [0.055, 0.04], 4, [0.17, 0.13, 0.10]);
+    }
+
+    /* THE PROJECTOR, on a table behind everything, pointed at the screen. */
+    const px = x0, pz = z0 - 19.5, py = W.heightAt(px, pz);
+    g.box(px, py + 0.72, pz, 1.1, 0.06, 0.62, WOOD, U.mul3(WOOD, 1.14));
+    for (const dx of [-0.48, 0.48]) for (const dz of [-0.25, 0.25]) g.tube([[px + dx, py, pz + dz], [px + dx, py + 0.70, pz + dz]], [0.03, 0.028], 4, WOOD);
+    g.box(px, py + 0.86, pz, 0.40, 0.22, 0.34, FRAME, U.mul3(FRAME, 1.5));
+    g.cone(px, py + 0.86, pz + 0.17, px, py + 0.86, pz + 0.25, 0.055, 0.05, 8, [0.55, 0.56, 0.58]);
+
+    /* Things you cannot drive through. Added here rather than at world build because this file
+       does not touch 41-worldgfx.js; the grid is live, so adding now is the same as adding then.
+
+       THE SCREEN IS A WALL, NOT TWO POLES. The first version blocked only the uprights, which
+       stand 9 m apart — so a vehicle aimed at the middle of the screen drove straight through the
+       sheet between them, which is what the drive-at-it assertion in tests/play/cinema.js caught.
+       Obstacles are circles, so a wall is a row of them.
+
+       AND THE CHAIRS ARE NOT OBSTACLES. They were, and the same test drove into the back row and
+       stopped dead: twenty-one hard circles 1.3 m apart is a maze, and a player who nosed into it
+       would have to reverse out of a trap. A canvas chair does not stop a Land Cruiser in life
+       either. The screen, the fire and the projector table are solid; the seating is furniture. */
+    if (W.obstacles && W.obstacles.add) {
+      for (let i = -4; i <= 4; i++) W.obstacles.add({ x: x0 + i * (HW / 4), z: z0, r: 0.95 });
+      W.obstacles.add({ x: fx, z: fz, r: 1.4 });
+      W.obstacles.add({ x: px, z: pz, r: 0.9 });
+    }
+    return G.geom(g.build());
+  }
+
+  CIN.draw = function (shadows) {
+    if (!GM.drive || !W.MAP) return;
+    if (geom === null || builtFor !== W.obstacles) { builtFor = W.obstacles; geom = build(); }
+    if (!geom) return;
+    M.trs(mdl, 0, 0, 0, 0, 0, 0, 0, 1);
+    G.mesh(geom, mdl, { normal: 1 });
+    const s = CIN.site();
+    if (shadows && s) shadows.push(s.x, s.y + 1.2, s.z, 5.4, 4.2);
+  };
+
+  /** exposed so a test can count what was built rather than trust that something was */
+  CIN.builtGeom = () => geom;
+
+  /* ================================================================= hooks
+     Each one calls the original first and then adds this module's part, so removing this file
+     removes the cinema and nothing else. */
+
+  // 1. a new drive rebuilds the world, so the cinema is forgotten and built again on first draw
+  const gmStart = GM.startDrive;
+  GM.startDrive = function (cfg, opt) {
+    gmStart.apply(GM, arguments);
+    CIN.reset();
+    CIN.load();
+    geom = null; builtFor = null;
+  };
+
+  // 2. drawn with everything else that stands on the ground
+  const arDraw = LD.arrival.draw;
+  LD.arrival.draw = function (sh) {
+    arDraw.apply(LD.arrival, arguments);
+    CIN.draw(sh);
+  };
+
+  // 3. the special key. 70-game.js tries roadevents, tracks, vet and then the lodge before falling
+  //    through to the guide; wrapping the lodge's own handler puts the cinema in that chain without
+  //    touching the chain, and keeps the lodge's claim ahead of ours where both are in reach.
+  const lgHandle = LD.lodge.handle;
+  LD.lodge.handle = function () {
+    if (lgHandle.apply(LD.lodge, arguments)) return true;
+    return CIN.handle();
+  };
+
+  // 4. and the prompt, which 80-ui.js composes from the lodge's. The lodge's own line wins when
+  //    you are standing between the two, because lunch is the thing with a clock on it.
+  const lgPrompt = LD.lodge.promptHtml;
+  LD.lodge.promptHtml = function () {
+    const theirs = lgPrompt.apply(LD.lodge, arguments);
+    return theirs || CIN.promptHtml();
+  };
+
+  // 5. our own sheet
+  const showOverlay = LD.ui.showOverlay;
+  LD.ui.showOverlay = function (name, restore) {
+    showOverlay.apply(LD.ui, arguments);
+    if (name !== 'cinema') return;
+    const body = document.getElementById('sheet-body');
+    if (!body) return;
+    CIN.render(body);
+    LD.ui.fillPlates(body);
+    const pref = body.querySelector('[data-autofocus]') || body.querySelector('button');
+    if (pref) pref.focus({ preventScroll: true });
+  };
+
+  // 6. closing the sheet any other way than our own button must still stop the film
+  const closeOverlay = GM.closeOverlay;
+  GM.closeOverlay = function () {
+    if (GM.overlay === 'cinema') stop();
+    closeOverlay.apply(GM, arguments);
+  };
+
+  CIN.load();
 })();
 </script>
 </body>
