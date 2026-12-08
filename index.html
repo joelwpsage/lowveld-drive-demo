@@ -2728,15 +2728,30 @@ void main(){
   MD.translate = translate;
   const _p = [0, 0, 0];
   /** axis-aligned bounds of a posed individual from its reference points */
+  /* `out.any` says whether a USABLE box came out, and every caller that turns these numbers into
+     a size or a position has to look at it. An animal the frame has not posed leaves its matrix
+     buffer as it was allocated, and that fails in two different ways, both of which were being
+     read as an ordinary box:
+       - every part hidden, so the sentinels below survive and min stays +1e9 while max stays
+         -1e9. A box the wrong way round measures as a sphere of radius ~1e9 on the world
+         origin: a hit target nothing can be outside, at a place that is nowhere.
+       - parts live but untransformed, so every reference point lands on the origin. That box
+         has no extent at all, and still sits at the origin.
+     Both are "this animal is not anywhere", so `any` is false for both: a live part is not
+     enough, the box also has to have some size. A posed animal spans its own body across seven
+     reference points, so this costs a real one nothing. See WL.pick for what the two were doing. */
   MD.bounds = function (v, mats, out) {
     out = out || { min: [0, 0, 0], max: [0, 0, 0] };
     out.min[0] = out.min[1] = out.min[2] = 1e9; out.max[0] = out.max[1] = out.max[2] = -1e9;
+    let live = false;
     for (const r of v.rig.refs) {
       const o = r[0] * 16;
       if (mats[o + 15] === 0) continue;                 // hidden part
       M.point(mats, o, r[1], r[2], r[3], _p);
+      live = true;
       for (let c = 0; c < 3; c++) { if (_p[c] < out.min[c]) out.min[c] = _p[c]; if (_p[c] > out.max[c]) out.max[c] = _p[c]; }
     }
+    out.any = live && (out.max[0] > out.min[0] || out.max[1] > out.min[1] || out.max[2] > out.min[2]);
     return out;
   };
   /** world position of reference point i */
@@ -8761,6 +8776,14 @@ void main(){
       for (const m of g.members) {
         if (!m.mats) continue;
         const b = MD.bounds(m.v, m.mats, _b);
+        // An animal the frame did not draw has empty bounds, and empty bounds measure as a sphere
+        // of radius ~1e9 on the world origin: rn comes out around 3e7, the rejection test below is
+        // dd > rn * 1.15 + tol, and nothing is bigger than that, so every undrawn member was an
+        // accepted candidate at every reticle position. Measured with the binoculars up: 172 of
+        // 409 members accepted, all 172 of them undrawn, none of them drawn, and the winner an
+        // ostrich 6 ndc units off the side of the screen. What you were told you had in the
+        // reticle, and the patch of ground the sun-shadow map covered, both came from that.
+        if (!b.any) continue;
         const cx = (b.min[0] + b.max[0]) / 2, cy = (b.min[1] + b.max[1]) / 2, cz = (b.min[2] + b.max[2]) / 2;
         M.project(G.vp, cx, cy, cz, _q);
         if (_q[2] <= 0.2) continue;
@@ -8784,6 +8807,7 @@ void main(){
       for (const m of g.members) {
         if (!m.mats || !m.v) continue;
         const b = MD.bounds(m.v, m.mats, _b);
+        if (!b.any) continue;                          // not drawn: see WL.pick
         const cx = (b.min[0] + b.max[0]) / 2, cy = (b.min[1] + b.max[1]) / 2, cz = (b.min[2] + b.max[2]) / 2;
         M.project(G.vp, cx, cy, cz, _q);
         if (_q[2] <= 0.5) continue;
@@ -8804,6 +8828,8 @@ void main(){
     const out = { size: 0, vis: 0, head: false, haze: 1, light: 1, score: 0, clear: false, why: '', dist: 0, grass: 0 };
     if (!v || !m.mats) return out;
     const b = MD.bounds(v, m.mats, _b);
+    if (!b.any) return out;                            // not drawn: see WL.pick
+
     const cx = (b.min[0] + b.max[0]) / 2, cy = (b.min[1] + b.max[1]) / 2, cz = (b.min[2] + b.max[2]) / 2;
     const d = Math.hypot(cx - cam.x, cy - cam.y, cz - cam.z);
     out.dist = d;
@@ -9706,13 +9732,14 @@ void main(){
     { id: 'shutterFast', label: 'Shutter faster' }, { id: 'shutterSlow', label: 'Shutter slower' }, { id: 'apertureWide', label: 'Aperture wider (smaller f-number)' }, { id: 'apertureNarrow', label: 'Aperture narrower (bigger f-number)' },
     { id: 'isoDown', label: 'ISO down' }, { id: 'isoUp', label: 'ISO up' },
     { id: 'grab', label: 'Screen grab, kept in the gallery' },
+    { id: 'mute', label: 'Silence the sound / turn it back on' },
     { id: 'pause', label: 'Pause menu' }, { id: 'help', label: 'Controls and settings' }, { id: 'reset', label: 'Return to the road' },
   ];
   IN.DEFAULT_KEYS = {
     accelerate: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], stop: ['Space', ''],
     lookLeft: ['KeyJ', ''], lookRight: ['KeyL', ''], lookUp: ['KeyI', ''], lookDown: ['KeyK', ''], recenter: ['KeyC', ''], bino: ['KeyB', ''], zoomIn: ['KeyX', 'Equal'], zoomOut: ['KeyZ', 'Minus'],
     identify: ['KeyE', 'Enter'], engine: ['KeyT', ''], guide: ['KeyG', ''], map: ['KeyM', ''], log: ['KeyN', ''], gallery: ['Comma', ''], view: ['KeyV', ''], photo: ['KeyF', ''], special: ['KeyQ', ''],
-    foot: ['Digit0', 'Backquote'], crouch: ['ShiftLeft', 'ShiftRight'], drone: ['KeyU', ''], droneUp: ['Digit1', 'PageUp'], droneDown: ['Digit2', 'PageDown'], boat: ['KeyO', ''], underwater: ['KeyY', ''], photoMode: ['Digit9', ''], shutterSlow: ['Digit3', ''], shutterFast: ['Digit4', ''], apertureWide: ['Digit5', ''], apertureNarrow: ['Digit6', ''], isoDown: ['Digit7', ''], isoUp: ['Digit8', ''], grab: ['Period', ''], pause: ['KeyP', 'Escape'], help: ['KeyH', ''], reset: ['KeyR', ''],
+    foot: ['Digit0', 'Backquote'], crouch: ['ShiftLeft', 'ShiftRight'], drone: ['KeyU', ''], droneUp: ['Digit1', 'PageUp'], droneDown: ['Digit2', 'PageDown'], boat: ['KeyO', ''], underwater: ['KeyY', ''], photoMode: ['Digit9', ''], shutterSlow: ['Digit3', ''], shutterFast: ['Digit4', ''], apertureWide: ['Digit5', ''], apertureNarrow: ['Digit6', ''], isoDown: ['Digit7', ''], isoUp: ['Digit8', ''], grab: ['Period', ''], mute: ['Backslash', ''], pause: ['KeyP', 'Escape'], help: ['KeyH', ''], reset: ['KeyR', ''],
   };
   IN.keys = JSON.parse(JSON.stringify(IN.DEFAULT_KEYS));
   /** Saved bindings merged over the defaults, and then the collisions that merge can create
@@ -10040,6 +10067,27 @@ void main(){
     }
     if (a === 'guide') { if (GM.overlay === 'guide') GM.closeOverlay(); else if (GM.state !== 'summary') GM.openOverlay('guide'); return; }
     if (a === 'help') { if (GM.overlay === 'settings') GM.closeOverlay(); else if (!GM.overlay || GM.overlay === 'pause') GM.openOverlay('settings'); return; }
+    /* SILENCE IN ONE KEY, FROM WHEREVER YOU ARE. The Silence checkbox under Controls and
+       accessibility is three presses behind a menu that covers the picture, and on the title
+       screen it cannot be reached at all -- `openOverlay` turns away everything but the guide and
+       the settings there, and the pause menu does not exist until a drive does. Someone showing
+       the game to a room needs the sound gone NOW, with the bush still on screen behind them, so
+       this sits ABOVE the `drive` guard with `guide` and `help` rather than below it with `map`.
+       It writes the same `LD.settings.mute` the checkbox writes and saves through the same
+       function, so the key and the checkbox can never come to disagree; the checkbox is pushed
+       to match only if it happens to be on screen. It says out loud which way it went, because a
+       game that has been silenced and a game whose sound has broken look exactly alike, and a
+       demo in front of someone is the worst place to have to wonder which one you are looking at. */
+    if (a === 'mute') {
+      LD.settings.mute = !LD.settings.mute;
+      LD.saveSettings();
+      if (!LD.settings.mute && LD.sound) LD.sound.arm();
+      if (LD.ui.applySettings) LD.ui.applySettings();
+      const box = document.getElementById('s-mute');
+      if (box) box.checked = LD.settings.mute;
+      LD.ui.toast(LD.settings.mute ? 'Sound off.' : 'Sound on.', 'info', 3);
+      return;
+    }
     if (GM.state !== 'drive') return;
     if (a === 'map') { if (GM.overlay === 'map') GM.closeOverlay(); else if (!GM.overlay) GM.openOverlay('map'); return; }
     if (a === 'log') { if (GM.overlay === 'log') GM.closeOverlay(); else if (!GM.overlay) GM.openOverlay('log'); return; }
@@ -10160,6 +10208,7 @@ void main(){
   function subjectOf(m, g) {
     if (!m || !m.v || !m.mats) return null;
     const b = LD.models.bounds(m.v, m.mats, _cb);
+    if (!b.any) return null;                           // not drawn: see WL.pick
     const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, top = b.max[1], bot = b.min[1];
     const P = GM.platform();
     const dx = P.x - cx, dz = P.z - cz, dist = Math.hypot(dx, dz) || 1;
@@ -10217,6 +10266,7 @@ void main(){
   GM.frameAnimal = function (m) {
     if (!m || !m.v || !m.mats || !V.eye) return false;
     const b = LD.models.bounds(m.v, m.mats, _fb);
+    if (!b.any) return false;                          // not drawn: see WL.pick
     const cx = (b.min[0] + b.max[0]) / 2, cy = (b.min[1] + b.max[1]) / 2, cz = (b.min[2] + b.max[2]) / 2;
     const dx = cx - V.eye.x, dz = cz - V.eye.z, dist = Math.hypot(dx, dz);
     if (dist < 1) return false;
@@ -11655,6 +11705,7 @@ void main(){
   /** screen rectangle (css px) of an individual, or null when behind the camera */
   function rectOf(m, vp, cr) {
     const b = LD.models.bounds(m.v, m.mats, _b);
+    if (!b.any) return null;                           // not drawn: see WL.pick
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, behind = false;
     for (let i = 0; i < 8; i++) {
       LD.M.project(vp, i & 1 ? b.max[0] : b.min[0], i & 2 ? b.max[1] : b.min[1], i & 4 ? b.max[2] : b.min[2], _q);
@@ -20194,8 +20245,8 @@ void main(){
     if (!m || !d || !d.obs || !m.mats) return;
     const b = MD.bounds(m.v, m.mats, _b);
     M.project(G.vp, (b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2, _q);
-    const rr = Math.max(b.max[1] - b.min[1], Math.hypot(b.max[0] - b.min[0], b.max[2] - b.min[2]) * 0.7) * 0.5;
-    const rn = _q[2] > 0.2 ? rr / _q[2] / Math.tan(G.cam.fov / 2) : 0.2;
+    const rr = b.any ? Math.max(b.max[1] - b.min[1], Math.hypot(b.max[0] - b.min[0], b.max[2] - b.min[2]) * 0.7) * 0.5 : 0;
+    const rn = b.any && _q[2] > 0.2 ? rr / _q[2] / Math.tan(G.cam.fov / 2) : 0.2;
     let hh = U.clamp(rn * 2.3, 0.17, 1), hw = hh * (4 / 3) / G.aspect;
     if (hw > 1) { hw = 1; hh = Math.min(1, hw * G.aspect * 0.75); }
     const nx = U.clamp(_q[2] > 0.2 ? _q[0] : 0, -1 + hw, 1 - hw), ny = U.clamp(_q[2] > 0.2 ? _q[1] : 0, -1 + hh, 1 - hh);
@@ -21332,6 +21383,7 @@ void main(){
     if (!HE.on) return _frame.call(GM, m);
     if (!m || !m.v || !m.mats) return false;
     const b = LD.models.bounds(m.v, m.mats, { min: [0, 0, 0], max: [0, 0, 0] });
+    if (!b.any) return false;                          // not drawn: see WL.pick
     const cx = (b.min[0] + b.max[0]) / 2, cy = (b.min[1] + b.max[1]) / 2, cz = (b.min[2] + b.max[2]) / 2;
     const c = V.cam, dx = cx - c.x, dz = cz - c.z, dist = Math.hypot(dx, dz);
     if (dist < 1) return false;
