@@ -354,6 +354,22 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .keytable { border-collapse: collapse; margin: .4rem 0 .8rem; }
 .keytable td { padding: .18rem .7rem .18rem 0; vertical-align: middle; }
 .keytable kbd { display: inline-block; min-width: 1.9rem; text-align: center; padding: .12rem .4rem; border: 1.5px solid var(--line); border-bottom-width: 3px; border-radius: 4px; background: var(--paper-2); font: 600 .9rem/1.3 'Barlow Condensed', sans-serif; }
+
+/* ---------- the lifetime record (src/96-record.js) ---------- */
+/* Paper tokens, not the roadsign ones: this panel lives in the sheet and on the summary, both of
+   which are paper. It also has to survive the dark theme, so nothing here is a literal colour. */
+.recbar { height: 9px; background: var(--paper-3); border: 1px solid var(--line); border-radius: 2px; overflow: hidden; margin: .25rem 0 .7rem; max-width: 34rem; }
+.recbar i { display: block; height: 100%; background: var(--accent); }
+.recbig { font-family: var(--display); font-weight: 700; font-size: 2.8rem; line-height: 1; margin: .1rem 0 0; font-variant-numeric: tabular-nums; }
+.recbig span { font-family: var(--body); font-weight: 400; font-size: 1rem; color: var(--ink-2); }
+.recnames { line-height: 2.1; max-width: 64ch; margin-bottom: .2rem; }
+.recname { display: inline-block; white-space: nowrap; margin-right: .9rem; }
+.recname .fine { opacity: .75; }
+.recwhen { margin-top: .9rem; }
+.recdeeds { list-style: none; padding: 0; margin: .3rem 0 0; }
+.recdeeds li { padding-left: 1.4rem; text-indent: -1.4rem; margin-bottom: .25rem; max-width: 62ch; }
+.recdeeds li.off { color: var(--ink-2); }
+.recdeeds li.on b { color: var(--good); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -429,6 +445,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
         <div class="row full actions"><button class="btn primary" type="submit" id="b-start">Start the drive</button></div>
         <div class="row full">
           <button class="btn" type="button" id="b-tguide">Field guide</button>
+          <button class="btn" type="button" id="b-trecord">Your record</button>
           <button class="btn" type="button" id="b-tsettings">Controls and accessibility</button>
         </div>
       </form>
@@ -10039,7 +10056,7 @@ void main(){
     return GM.cfg.mode === 'learning';
   };
   GM.openOverlay = function (name) {
-    if (GM.state === 'title' && name !== 'guide' && name !== 'settings' && name !== 'help') return;
+    if (GM.state === 'title' && name !== 'guide' && name !== 'settings' && name !== 'help' && name !== 'record') return;
     if (GM.overlay === 'identify' && name !== 'guide') return;                 // finish or cancel the identification first
     if (GM.overlay === 'feedback' && name !== 'guide') return;
     IN.capture = null;
@@ -10627,6 +10644,9 @@ void main(){
     if (typeof GM.best[key] !== 'number' || sum.total > GM.best[key]) { sum.newBest = sum.entries.length > 0; GM.best[key] = sum.total; LD.store.set('best', GM.best); }
     sum.best = GM.best[key];
     GM.state = 'summary'; GM.overlay = null; IN.driving = false;
+    // the lifetime record, before the summary screen is built: commit() hangs sum.fresh and
+    // sum.life off the summary so it can show what this drive moved
+    if (LD.record) { try { LD.record.commit(sum); } catch (e) { if (LD.debug) LD.debug.lastError = String(e); } }
     LD.ui.showOverlay(null);
     LD.ui.showSummary(sum);
   };
@@ -12907,6 +12927,7 @@ void main(){
       setTimeout(() => { try { GM.startDrive(cfg); } finally { $('loading').hidden = true; } }, 30);
     });
     $('b-tguide').addEventListener('click', () => GM.openOverlay('guide'));
+    $('b-trecord').addEventListener('click', () => GM.openOverlay('record'));
     $('b-tsettings').addEventListener('click', () => GM.openOverlay('settings'));
     $('b-guide').addEventListener('click', () => GM.action('guide'));
     $('b-map').addEventListener('click', () => GM.action('map'));
@@ -13000,7 +13021,7 @@ void main(){
     }
     if (sheet.hidden) lastFocus = document.activeElement;
     sheet.hidden = false; app().dataset.sheet = '1';
-    sheet.className = 'sheet' + (name === 'guide' || name === 'map' || name === 'vet' ? ' wide' : '') + (name === 'guide' || name === 'map' || name === 'log' || name === 'settings' || GM.state !== 'drive' ? ' tall' : '');
+    sheet.className = 'sheet' + (name === 'guide' || name === 'map' || name === 'vet' || name === 'record' ? ' wide' : '') + (name === 'guide' || name === 'map' || name === 'log' || name === 'settings' || name === 'record' || GM.state !== 'drive' ? ' tall' : '');
     $('sheet-timer').hidden = !(GM.idOpen() && GM.cfg.mode === 'challenge');
     $('sheet-close').textContent = name === 'identify' ? 'Keep looking' : name === 'feedback' || name === 'photo' ? 'Continue' : 'Close';
     const body = $('sheet-body');
@@ -13020,6 +13041,7 @@ void main(){
     else if (name === 'underwater') LD.underwater.render(body);
     else if (name === 'teleport') LD.teleport.render(body);
     else if (name === 'gallery') LD.gallery.render(body);
+    else if (name === 'record') LD.record.render(body);
     else if (name === 'settings' || name === 'help') renderSettings(body);
     UI.fillPlates(body);
     const f = focusables(body);
@@ -13219,14 +13241,19 @@ void main(){
   function speciesList(q, filter, sel, thumbs, ticks) {
     let html = '', n = 0;
     for (const grp of ['mammal', 'bird', 'reptile']) {
-      if (filter !== 'all' && filter !== 'seen' && filter !== grp) continue;
-      const rows = LD.SPECIES.filter((sp) => sp.group === grp && matchSpecies(sp, q) && (filter !== 'seen' || (GM.drive && GM.drive.seen[sp.id])));
+      if (filter !== 'all' && filter !== 'seen' && filter !== 'never' && filter !== grp) continue;
+      const rows = LD.SPECIES.filter((sp) => sp.group === grp && matchSpecies(sp, q)
+        && (filter !== 'seen' || (GM.drive && GM.drive.seen[sp.id]))
+        && (filter !== 'never' || !GM.life[sp.id]));
       if (!rows.length) continue;
       rows.sort((a, b) => a.name.localeCompare(b.name));
       html += '<div class="grouphead">' + (grp === 'mammal' ? 'Mammals' : grp === 'bird' ? 'Birds' : 'Reptiles') + ' · ' + rows.length + '</div>';
       for (const sp of rows) {
         n++;
-        const seen = ticks ? (GM.drive && GM.drive.seen[sp.id] ? 'This drive' : GM.life[sp.id] ? 'Seen before' : '') : '';
+        // NOT `n`: this function already counts its rows in an `n` declared above the loop, and
+        // shadowing it here is a temporal-dead-zone throw that takes the whole guide down.
+        const times = ticks ? GM.life[sp.id] || 0 : 0;
+        const seen = !ticks ? '' : GM.drive && GM.drive.seen[sp.id] ? 'This drive' : times > 1 ? times + '×' : times ? 'Seen before' : '';
         html += '<button type="button" class="item" data-sp="' + sp.id + '" aria-selected="' + (sel === sp.id) + '">' + (thumbs ? UI.plateHtml(sp.id, 'm', 'adult', 72, 54) : '<span></span>')
           + '<span><span class="nm">' + esc(sp.name) + '</span><br><span class="sc">' + esc(sp.sci) + ' · ' + esc(sp.familyName) + '</span></span><span class="tick">' + seen + '</span></button>';
       }
@@ -13357,7 +13384,11 @@ void main(){
       body.querySelector('.simlist').addEventListener('click', (e) => { const b = e.target.closest('[data-sp]'); if (b) { gs.sel = b.dataset.sp; renderGuide(body); UI.fillPlates(body); body.scrollTop = 0; const f = body.querySelector('[data-autofocus]'); if (f) f.focus(); } });
       return;
     }
-    const filters = [['all', 'All ' + LD.SPECIES.length], ['mammal', 'Mammals'], ['bird', 'Birds'], ['reptile', 'Reptiles']].concat(GM.drive ? [['seen', 'This drive']] : []);
+    // "Never" turns the guide into a list of what is still out there: the one view that makes a
+    // seventy-three species guide feel finishable rather than endless.
+    const never = LD.SPECIES.filter((sp) => !GM.life[sp.id]).length;
+    const filters = [['all', 'All ' + LD.SPECIES.length], ['mammal', 'Mammals'], ['bird', 'Birds'], ['reptile', 'Reptiles']]
+      .concat(never && never < LD.SPECIES.length ? [['never', 'Never seen · ' + never]] : []).concat(GM.drive ? [['seen', 'This drive']] : []);
     body.innerHTML = '<p>' + LD.SPECIES.filter((s) => s.group === 'mammal').length + ' mammals, ' + LD.SPECIES.filter((s) => s.group === 'bird').length + ' birds and ' + LD.SPECIES.filter((s) => s.group === 'reptile').length + ' reptiles of the Lowveld. Search by common or scientific name, family or order.</p>'
       + '<div class="search"><label class="sr-only" for="g-q">Search the field guide</label><input type="search" id="g-q" placeholder="Try “stork”, “Tragelaphus” or “cats”" value="' + esc(gs.q) + '" data-autofocus><div class="seg" id="g-filter">' + seg('gf', filters, gs.filter) + '</div></div>'
       + '<div class="list" id="g-list"></div>';
@@ -13620,12 +13651,12 @@ void main(){
     $('sheet-title').textContent = 'Paused';
     const d = GM.drive;
     body.innerHTML = '<p>' + esc(W.SEASONS[GM.cfg.season].name) + ', ' + GM.clock(d.hour) + '. ' + Math.max(0, Math.ceil((d.duration - d.elapsed) / 60)) + ' minutes of the drive remain. Score ' + d.score + ' from ' + d.entries.length + ' sighting' + (d.entries.length === 1 ? '' : 's') + '.</p>'
-      + '<div class="menu"><button type="button" class="btn primary" data-m="resume" data-autofocus>Resume the drive</button><button type="button" class="btn" data-m="guide">Field guide</button><button type="button" class="btn" data-m="map">Map</button><button type="button" class="btn" data-m="log">Sightings log</button><button type="button" class="btn" data-m="gallery">Gallery</button><button type="button" class="btn" data-m="settings">Controls and accessibility</button><button type="button" class="btn" data-m="end">End the drive and see my score</button><button type="button" class="btn danger" data-m="quit">Abandon the drive</button></div><div id="pause-confirm"></div>';
+      + '<div class="menu"><button type="button" class="btn primary" data-m="resume" data-autofocus>Resume the drive</button><button type="button" class="btn" data-m="guide">Field guide</button><button type="button" class="btn" data-m="map">Map</button><button type="button" class="btn" data-m="log">Sightings log</button><button type="button" class="btn" data-m="gallery">Gallery</button><button type="button" class="btn" data-m="record">Your record</button><button type="button" class="btn" data-m="settings">Controls and accessibility</button><button type="button" class="btn" data-m="end">End the drive and see my score</button><button type="button" class="btn danger" data-m="quit">Abandon the drive</button></div><div id="pause-confirm"></div>';
     body.querySelector('.menu').addEventListener('click', (e) => {
       const b = e.target.closest('[data-m]'); if (!b) return;
       const m = b.dataset.m;
       if (m === 'resume') GM.closeOverlay();
-      else if (m === 'guide' || m === 'map' || m === 'log' || m === 'settings' || m === 'gallery') GM.openOverlay(m);
+      else if (m === 'guide' || m === 'map' || m === 'log' || m === 'settings' || m === 'gallery' || m === 'record') GM.openOverlay(m);
       else if (m === 'end') GM.endDrive('ended');
       else if (m === 'quit') {
         $('pause-confirm').innerHTML = '<div class="confirm"><p>Abandon this drive? Your sightings and score will not be kept.</p><div class="row"><button type="button" class="btn danger" id="q-yes">Abandon</button><button type="button" class="btn" id="q-no">Keep driving</button></div></div>';
@@ -13718,6 +13749,10 @@ void main(){
       // congratulated the player directly above their own charge sheet.
       + '<div><div class="stars" role="img" aria-label="Conduct: ' + s.stars + ' out of 5">' + stars + '</div><p><strong>Conduct: ' + esc(s.conduct) + '.</strong> ' + (s.incidents.length === 0 ? 'No penalties. The animals barely knew you were there.' : s.penTotal === 0 ? s.incidents.length + ' incident' + (s.incidents.length === 1 ? '' : 's') + ', but nothing that cost a point.' : s.penTotal + ' points lost to ' + s.incidents.length + ' incident' + (s.incidents.length === 1 ? '' : 's') + '.') + '</p></div></div>';
     html += '<div class="stat"><div><b>' + s.entries.length + '</b><span>sightings logged</span></div><div><b>' + s.correct + '</b><span>correct species</span></div><div><b>' + s.partial + '</b><span>genus or family credit</span></div><div><b>' + s.mammals + ' + ' + s.birds + (s.reptiles ? ' + ' + s.reptiles : '') + '</b><span>mammal and bird' + (s.reptiles ? ' and reptile' : '') + ' species</span></div><div><b>' + s.detailRight + '/' + s.detailTried + '</b><span>details judged well</span></div><div><b>' + s.km.toFixed(1) + ' km</b><span>driven, average ' + Math.round(s.avgKmh) + ' km/h</span></div><div><b>' + s.stoppedMin.toFixed(1) + ' min</b><span>stopped and watching</span></div></div>';
+    // What this drive added to the lifetime record. Directly under the drive's own figures,
+    // because "two species you had never identified before" is the line that makes somebody
+    // start the engine again, and it is worth more than anything further down the page.
+    if (LD.record) html += LD.record.summaryHtml(s);
     if (s.photo && s.photo.best && s.photo.best.score > 0) { const b = s.photo.best; html += '<figure class="ph-best"><img src="' + (b.url || (b.url = b.canvas.toDataURL('image/jpeg', 0.88))) + '" alt="Your best photograph of the drive"><figcaption><b>Best photograph</b> · ' + '★'.repeat(b.stars) + ' · ' + b.score + '/100 · ' + esc(LD.photo.fmtT(b.settings.t)) + ' s, ' + esc(LD.photo.fmtN(b.settings.N)) + ', ' + esc(LD.photo.fmtISO(b.settings.iso)) + '</figcaption></figure>'; }
     html += '<div class="cols"><section><h3 class="lab">Score sheet</h3><table class="ledger"><tbody>'
       + '<tr><td>Species identification, first sightings and rarity</td><td class="' + cls(s.idPts) + '">' + sgn(s.idPts) + '</td></tr>'
@@ -13759,6 +13794,7 @@ void main(){
     $('sum-again').addEventListener('click', () => { $('loading').hidden = false; setTimeout(() => { try { GM.startDrive(GM.cfg); } finally { $('loading').hidden = true; } }, 30); });
     $('sum-setup').addEventListener('click', () => GM.toTitle());
     $('sum-guide').addEventListener('click', () => { UI.guide.sel = null; GM.openOverlay('guide'); });
+    if ($('sum-record')) $('sum-record').addEventListener('click', () => GM.openOverlay('record'));
     el.onclick = (e) => { const b = e.target.closest('.linkbtn[data-sp]'); if (b) { UI.guide.sel = b.dataset.sp; GM.openOverlay('guide'); } };   // assigned, not added: the summary element is reused every drive
     $('sum-again').focus();
     UI.announce('Drive over. Score ' + s.total + '. ' + s.rank + '. Conduct: ' + s.conduct + '.');
@@ -23164,6 +23200,242 @@ void main(){
   };
 
   CIN.load();
+})();
+/* ==== src/96-record.js — the lifetime record: what this player has built up across every drive ====
+
+   Every drive started from zero. The game had nineteen experience modules and twelve bush
+   scenarios and seventy-three species, and when you finished a drive it told you your score and
+   then forgot you. There was nothing to come back FOR.
+
+   The data was already there and being thrown away. `GM.life` has quietly counted a lifetime
+   per-species total in localStorage since the beginning -- written in two places (70-game.js on a
+   correct identification, 93-camtrap.js on a named camera-trap frame) and read in three, none of
+   which ever added it up. A player could have identified sixty of the seventy-three species and
+   the game would never once have said so.
+
+   This module keeps the rest of the ledger alongside it and puts the whole thing on screen: the
+   species total against the full list, what is still missing, which of the twelve bush encounters
+   you have met and how each went, and the things the reserve offers that you have and have not
+   yet done.
+
+   WHERE THE SPECIES TOTAL COMES FROM. `GM.life` is the authority, not anything stored here --
+   it is written live, during the drive, by both paths, and a drive that is abandoned rather than
+   finished still leaves its identifications on it. This module's own `firstAt` map exists only to
+   answer a different question: which species were new TO THIS DRIVE. It is written at commit, so
+   the gap between it and `GM.life` is exactly the set of species identified since the last drive
+   ended.
+
+   SEEDING. A player who already has a `life` store and no record would otherwise be told, on
+   their next drive, that all forty species they already knew were new. So on first load `firstAt`
+   is seeded from `GM.life` with an empty date, meaning "before the record was kept". That is
+   honest -- we genuinely do not know when they first saw it -- and it stops the false headline. */
+'use strict';
+(function () {
+  const LD = window.LD, GM = LD.game;
+  const RC = LD.record = {};
+  const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const DEF = () => ({ v: 1, drives: 0, minutes: 0, km: 0, points: 0, best: 0, sightings: 0, correct: 0, firstAt: {}, bush: {}, scenes: {}, deeds: {}, started: null });
+  // LOCAL date, not toISOString(): UTC is a day ahead of most of the Americas through the
+  // evening, and "keeping count since" showing tomorrow's date is the kind of small wrongness
+  // that makes a player stop believing the rest of the panel.
+  const today = () => { try { const d = new Date(), z = (n) => (n < 10 ? '0' : '') + n; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); } catch (e) { return ''; } };
+
+  RC.data = Object.assign(DEF(), LD.store.get('record', null) || {});
+  // Object.assign is shallow, so a record written by an older build that lacks one of the maps
+  // gets the DEFAULT object for it -- shared with nothing, because DEF() builds a fresh one.
+  for (const k of ['firstAt', 'bush', 'scenes', 'deeds']) if (!RC.data[k] || typeof RC.data[k] !== 'object') RC.data[k] = {};
+  const save = () => LD.store.set('record', RC.data);
+
+  // first run against an existing life store: everything on it predates the record
+  if (!LD.store.get('record', null)) {
+    let seeded = 0;
+    for (const id in GM.life) if (GM.life[id] && !RC.data.firstAt[id]) { RC.data.firstAt[id] = ''; seeded++; }
+    if (seeded) save();
+  }
+
+  /* ---------- what the player has done that the reserve offers ---------- */
+  // Each is a thing the game can do that a player might never have tried. The test of a good
+  // entry is that somebody could finish twenty drives and still not have done it.
+  RC.DEEDS = [
+    { id: 'leopard', label: 'Found the leopard Sipho called in', has: (s) => !!(s.guide && s.guide.leopard) },
+    { id: 'vet', label: 'Reported an animal in trouble to the vet', has: (s) => !!(s.vet && s.vet.items && s.vet.items.length) },
+    { id: 'scene', label: 'Watched a hunt through to the end', has: (s) => (s.scenes || []).some((c) => c.watched) },
+    { id: 'bush', label: 'Handled a bush encounter on foot correctly', has: (s) => !!(s.bush && s.bush.items && s.bush.items.some((i) => i.result === 'right')) },
+    { id: 'drone', label: 'Flew the drone', has: (s) => !!(s.drone && s.drone.flights) },
+    { id: 'heli', label: 'Flew the helicopter', has: (s) => !!(s.heli && s.heli.flights) },
+    { id: 'boat', label: 'Took the boat out on the dam', has: (s) => !!(s.boat && s.boat.km > 0.05) },
+    { id: 'lodge', label: 'Stopped for lunch at the lodge', has: (s) => !!s.lodge },
+    { id: 'photo', label: 'Took a five-star photograph', has: (s) => !!(s.photo && s.photo.best && s.photo.best.stars >= 5) },
+    { id: 'clean', label: 'Drove a full five-star conduct drive', has: (s) => s.stars >= 5 && s.minutes > 4 },
+    { id: 'master', label: 'Earned the rank of master naturalist', has: (s) => s.rank === 'Master naturalist' },
+  ];
+
+  /* ---------- the numbers ---------- */
+  /** species on the life store that the record has not yet dated: new since the last drive ended */
+  RC.fresh = function () { const out = []; for (const id in GM.life) if (GM.life[id] && !(id in RC.data.firstAt)) out.push(id); return out; };
+
+  RC.stats = function () {
+    const r = RC.data, seen = [], unseen = [];
+    for (const sp of LD.SPECIES) (GM.life[sp.id] ? seen : unseen).push(sp);
+    const by = (list, g) => list.filter((sp) => sp.group === g).length;
+    return {
+      total: LD.SPECIES.length, seen: seen.length, unseen,
+      groups: ['mammal', 'bird', 'reptile'].map((g) => ({ g, seen: by(seen, g), total: by(LD.SPECIES, g) })),
+      drives: r.drives, minutes: r.minutes, km: r.km, points: r.points, best: r.best, sightings: r.sightings, correct: r.correct, started: r.started,
+      deeds: RC.DEEDS.map((d) => ({ id: d.id, label: d.label, done: !!r.deeds[d.id] })),
+    };
+  };
+
+  /** fold one finished drive into the record. Called from GM.endDrive, between summarise and the
+      summary screen, so the summary can show what this drive added. */
+  RC.commit = function (sum) {
+    const r = RC.data, fresh = RC.fresh(), when = today();
+    for (const id of fresh) r.firstAt[id] = when;
+    r.drives++;
+    r.minutes += sum.minutes || 0;
+    r.km += sum.km || 0;
+    r.points += sum.total || 0;
+    r.sightings += sum.entries ? sum.entries.length : 0;
+    r.correct += sum.correct || 0;
+    if ((sum.total || 0) > r.best) r.best = sum.total;
+    for (const it of (sum.bush && sum.bush.items) || []) {
+      const b = r.bush[it.id] || (r.bush[it.id] = { n: 0, right: 0 });
+      b.n++; if (it.result === 'right') b.right++;
+    }
+    for (const sc of sum.scenes || []) {
+      const s = r.scenes[sc.type] || (r.scenes[sc.type] = { n: 0, watched: 0 });
+      s.n++; if (sc.watched) s.watched++;
+    }
+    for (const d of RC.DEEDS) { let got = false; try { got = !!d.has(sum); } catch (e) { got = false; } if (got && !r.deeds[d.id]) r.deeds[d.id] = when || 1; }
+    if (!r.started) r.started = when;
+    save();
+    // hand the drive's own contribution back for the summary screen
+    sum.fresh = fresh;
+    sum.life = RC.stats();
+    return fresh;
+  };
+
+  RC.clear = function () {
+    RC.data = DEF();
+    GM.life = {};
+    LD.store.set('life', GM.life);
+    save();
+  };
+
+  /* ---------- the panel ---------- */
+  const GNAME = { mammal: 'Mammals', bird: 'Birds', reptile: 'Reptiles' };
+  const RAR = { abundant: 0, common: 1, uncommon: 2, rare: 3 };
+  const hrs = (min) => (min < 60 ? Math.round(min) + ' min' : (min / 60).toFixed(1) + ' hours');
+  // a 200 m first drive must not read as "0 km": keep a decimal until the total is worth rounding
+  const kms = (km) => (km < 10 ? km.toFixed(1) : Math.round(km).toLocaleString()) + ' km';
+
+  RC.bar = function (done, total) {
+    const pc = total ? Math.round((done / total) * 100) : 0;
+    return '<div class="recbar" role="img" aria-label="' + done + ' of ' + total + '"><i style="width:' + pc + '%"></i></div>';
+  };
+
+  /** the short block that goes on the drive summary: what this drive moved */
+  RC.summaryHtml = function (s) {
+    if (!s.life) return '';
+    const L = s.life, f = (s.fresh || []).map((id) => LD.speciesById[id]).filter(Boolean);
+    let html = '<section><h3 class="lab">Your record</h3>';
+    html += '<p><strong>' + L.seen + ' of ' + L.total + ' species identified.</strong> '
+      + (f.length
+        ? f.length + ' new to you on this drive: ' + f.map((sp) => '<button type="button" class="linkbtn" data-sp="' + sp.id + '">' + esc(sp.name) + '</button>').join(', ') + '.'
+        : L.seen >= L.total ? 'Every species in the guide. There is nothing left out there you have not named.'
+          : 'Nothing new this time — ' + (L.total - L.seen) + ' still to find.') + '</p>';
+    html += RC.bar(L.seen, L.total);
+    html += '<p class="fine">' + L.drives + ' drive' + (L.drives === 1 ? '' : 's') + ' · ' + kms(L.km) + ' · ' + hrs(L.minutes) + ' at the wheel · ' + L.points.toLocaleString() + ' points in total</p>';
+    html += '<div class="row"><button type="button" class="btn small" id="sum-record">See your full record</button></div></section>';
+    return html;
+  };
+
+  RC.render = function (body) {
+    const L = RC.stats(), r = RC.data;
+    document.getElementById('sheet-title').textContent = 'Your record';
+    let html = '';
+    if (!L.drives && !L.seen) {
+      body.innerHTML = '<p>You have not finished a drive yet. Everything you identify, every encounter you meet and every corner of the reserve you use is kept here, drive after drive, on this device.</p>'
+        + '<p class="fine">Nothing is sent anywhere. Clearing your browser data clears this.</p>';
+      return;
+    }
+
+    /* --- species --- */
+    html += '<section><h3 class="lab">Species identified</h3>'
+      + '<p class="recbig">' + L.seen + ' <span>of ' + L.total + '</span></p>' + RC.bar(L.seen, L.total)
+      + '<div class="stat">' + L.groups.map((g) => '<div><b>' + g.seen + ' / ' + g.total + '</b><span>' + GNAME[g.g].toLowerCase() + '</span></div>').join('') + '</div></section>';
+
+    /* --- what is still out there --- */
+    if (L.unseen.length) {
+      html += '<section><h3 class="lab">Never identified · ' + L.unseen.length + '</h3><p class="fine">Each of these is in the reserve and in the field guide. Tap a name to read it up before you go looking.</p>';
+      for (const g of ['mammal', 'bird', 'reptile']) {
+        const rows = L.unseen.filter((sp) => sp.group === g).sort((a, b) => (RAR[b.rarity] || 0) - (RAR[a.rarity] || 0) || a.name.localeCompare(b.name));
+        if (!rows.length) continue;
+        html += '<p class="recnames"><b>' + GNAME[g] + '</b> ' + rows.map((sp) => '<span class="recname"><button type="button" class="linkbtn" data-sp="' + sp.id + '">' + esc(sp.name) + '</button> <span class="fine">' + esc(sp.rarity) + '</span></span>').join('') + '</p>';
+      }
+      html += '</section>';
+    } else html += '<section><h3 class="lab">Never identified</h3><p>None. You have named every species in the guide.</p></section>';
+
+    /* --- the twelve bush encounters --- */
+    const SC = (LD.danger && LD.danger.SCENARIOS) || [];
+    if (SC.length) {
+      const met = SC.filter((sc) => r.bush[sc.id]).length;
+      html += '<section><h3 class="lab">Bush encounters · ' + met + ' of ' + SC.length + ' met</h3>'
+        + '<p class="fine">These only happen when you are out of the vehicle. Most of them can kill you, and every one of them has a right answer that a guide would know.</p>'
+        + '<table class="ledger"><tbody>'
+        + SC.map((sc) => {
+          const b = r.bush[sc.id];
+          const verdict = !b ? '<span class="fine">not yet met</span>'
+            : b.right ? '<span class="v pos">handled</span>' + (b.n > b.right ? ' <span class="fine">· ' + b.n + ' met</span>' : '')
+              : '<span class="v neg">met, not yet handled</span> <span class="fine">· ' + b.n + '×</span>';
+          return '<tr><td>' + esc(sc.name || sc.id) + '</td><td style="text-align:right">' + verdict + '</td></tr>';
+        }).join('') + '</tbody></table></section>';
+    }
+
+    /* --- hunts --- */
+    const HS = (LD.wild && LD.wild.SCENES) || {};
+    const hk = Object.keys(HS);
+    if (hk.length) {
+      const watched = hk.filter((k) => r.scenes[k] && r.scenes[k].watched).length;
+      html += '<section><h3 class="lab">Wildlife action · ' + watched + ' of ' + hk.length + ' watched through</h3><table class="ledger"><tbody>'
+        + hk.map((k) => {
+          const s = r.scenes[k];
+          return '<tr><td>' + esc(HS[k].title) + '</td><td style="text-align:right">'
+            + (!s ? '<span class="fine">never come across</span>' : s.watched ? '<span class="v pos">watched · ' + s.watched + ' of ' + s.n + '</span>' : '<span class="fine">found ' + s.n + '×, never stayed for it</span>')
+            + '</td></tr>';
+        }).join('') + '</tbody></table></section>';
+    }
+
+    /* --- things you have done --- */
+    const done = L.deeds.filter((d) => d.done).length;
+    html += '<section><h3 class="lab">Things you have done · ' + done + ' of ' + L.deeds.length + '</h3><ul class="recdeeds">'
+      + L.deeds.map((d) => '<li class="' + (d.done ? 'on' : 'off') + '">' + (d.done ? '<b>✓</b> ' : '<span aria-hidden="true">–</span> ') + esc(d.label) + (d.done ? '' : ' <span class="sr-only">(not yet done)</span>') + '</li>').join('') + '</ul></section>';
+
+    /* --- the driving --- */
+    html += '<section><h3 class="lab">At the wheel</h3><div class="stat">'
+      + '<div><b>' + L.drives + '</b><span>drive' + (L.drives === 1 ? '' : 's') + ' finished</span></div>'
+      + '<div><b>' + kms(L.km) + '</b><span>driven</span></div>'
+      + '<div><b>' + hrs(L.minutes) + '</b><span>in the seat</span></div>'
+      + '<div><b>' + L.sightings + '</b><span>sightings logged</span></div>'
+      + '<div><b>' + L.correct + '</b><span>correct identifications</span></div>'
+      + '<div><b>' + L.points.toLocaleString() + '</b><span>points in total</span></div>'
+      + '<div><b>' + L.best.toLocaleString() + '</b><span>best single drive</span></div>'
+      + '</div>' + (L.started ? '<p class="fine recwhen">Keeping count since ' + esc(L.started) + '. This record lives in this browser on this device only; nothing is sent anywhere.</p>' : '') + '</section>';
+
+    html += '<div class="row"><button type="button" class="btn small danger" id="rec-clear">Clear my record</button></div><div id="rec-confirm"></div>';
+    body.innerHTML = html;
+
+    body.addEventListener('click', (e) => {
+      const sp = e.target.closest('.linkbtn[data-sp]');
+      if (sp) { LD.ui.guide.sel = sp.dataset.sp; LD.ui.guide.fromId = false; GM.openOverlay('guide'); return; }
+      if (e.target.id === 'rec-clear') {
+        document.getElementById('rec-confirm').innerHTML = '<div class="confirm"><p>Clear everything? Your species list, your encounters and your totals all go back to zero. This cannot be undone.</p><div class="row"><button type="button" class="btn danger" id="rc-yes">Clear it</button><button type="button" class="btn" id="rc-no">Keep my record</button></div></div>';
+        document.getElementById('rc-yes').focus();
+      } else if (e.target.id === 'rc-yes') { RC.clear(); RC.render(body); LD.ui.toast('Your record has been cleared.', 'info', 4); }
+      else if (e.target.id === 'rc-no') document.getElementById('rec-confirm').innerHTML = '';
+    });
+  };
 })();
 </script>
 </body>
