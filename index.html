@@ -23561,9 +23561,11 @@ void main(){
    here: the drive teaches you to find and name animals, and this is where the reserve gets to tell
    you what it is actually doing about them.
 
-   WHAT IT SHOWS. Wildlife Protection Solutions films. NONE ARE LOADED YET and the screen says so
-   in plain words rather than pretending. Everything needed to add one is here: see FILMS below for
-   the record shape, `dist/media/films/README.md` for the encoding and metadata rules, and
+   WHAT IT SHOWS. Wildlife Protection Solutions films. Six are listed, all from the WPS YouTube
+   channel (Joel, 2026-12-10), so they PLAY ONLY WHEN THE GAME IS SERVED; opened from a folder the
+   listing still shows them, marked as needing the game online. None is carried in media/films yet,
+   and with an empty list the screen says so in plain words rather than pretending. See FILMS below
+   for the record shape, `dist/media/films/README.md` for the encoding and metadata rules, and
    `films.json` for adding titles to a build that is already out without rebuilding it.
 
    THESE FILMS ARE REAL, AND THE PANEL SAYS SO. `84-wildfilm.js` goes out of its way to label its
@@ -23591,8 +23593,7 @@ void main(){
    *  clips: real files on disk, not data URLs, because a 200 MB data URL is not a web page. */
   CIN.BASE = 'media/films/';
 
-  /* THE MANIFEST. Empty on purpose — the room is built, the seats are out, there is nothing to
-     show yet. A film is:
+  /* THE MANIFEST. A film is:
 
        { id:      'kingfisher',                      // unique, stable, used as the DOM key
          title:   'The Kingfisher and the Bullet Train',
@@ -23615,7 +23616,26 @@ void main(){
 
      Add them here, or drop a films.json next to the MP4s (see CIN.load) to add titles to a build
      that has already shipped. */
-  CIN.FILMS = [];
+  /* The WPS channel programme, picked 2026-12-10 for the highlight reel. Only rhino-calf was seen
+     playing end to end in a capture browser; the others list and load, but three captured black in
+     headless Chrome (a capture limit, not checked in a normal browser), and zebra-move is a 360°
+     film, which YouTube's embed shows as a drag-to-look sphere. */
+  CIN.FILMS = [
+    { id: 'wps-channel',  title: 'The WPS channel', playlist: 'UUe5Sjpfw8-iiVx6cmqzKUJQ',
+      blurb: 'Every film on the Wildlife Protection Solutions YouTube channel, newest first. Skip ahead to browse.' },
+    { id: 'rhino-calf',   title: 'Rhino Calf Reunited with Mother', minutes: 2, youtube: '9amnA99-02Y',
+      blurb: 'A rescued calf, and the moment it finds its mother again.' },
+    { id: 'hippo-spears', title: 'Spears Removed From a Wounded Hippo', minutes: 4, youtube: 'zKrjy1bOue0',
+      blurb: 'A vet team treats a hippo speared by poachers in the Mara.' },
+    { id: 'tusks-tech',   title: 'From Tusks to Tech: Vets Collar Elephants with GPS', minutes: 5, youtube: 'EpjsJN61c6s',
+      blurb: 'African wildlife vets fit elephants with GPS collars.' },
+    { id: 'white-rhino',  title: "From Danger to Sanctuary: South Africa's White Rhinos", minutes: 9, youtube: '3jBjlMbMknY',
+      blurb: 'Moving white rhinos to land where they can be protected.' },
+    { id: 'saving-giants', title: 'Saving Giants: Reshaping the Future for Elephants', minutes: 9, youtube: 'XK-VEUsZQE8',
+      blurb: 'How South Africa is changing the way it looks after its elephants.' },
+    { id: 'zebra-move',   title: 'Operation Zebra Relocation: A Dazzle on the Move', minutes: 9, youtube: 'LT5Vr66CHOI',
+      blurb: 'Vets dart, crate and move a herd of zebra to new ground. A 360° film: drag to look around.' },
+  ];
 
   /** Whether this copy of the game is being SERVED, rather than opened off a disk. Two things
    *  turn on it and they used to be unrelated: fetching films.json (which file:// cannot do at
@@ -23628,10 +23648,19 @@ void main(){
      "no related videos" -- it has meant "related videos from the same channel where possible"
      since 2018 -- so it narrows the end screen rather than removing it. */
   CIN.EMBED = 'https://www.youtube-nocookie.com/embed/';
-  CIN.embedUrl = (f) => CIN.EMBED + encodeURIComponent(f.youtube) + '?rel=0&playsinline=1';
-  CIN.watchUrl = (f) => 'https://www.youtube.com/watch?v=' + encodeURIComponent(f.youtube);
+  /* A record with `playlist` instead of `youtube` plays a whole YouTube list -- the channel itself,
+     when it is the channel's uploads list (its channel id with UC swapped for UU). That needs no
+     API key and no listing code: YouTube's own player pages through the list, newest first, so a
+     film WPS uploads tomorrow is on the screen tomorrow without anyone touching the game. It is
+     still an embed, so everything above about http-only applies to it unchanged. */
+  CIN.embedUrl = (f) => f.playlist
+    ? CIN.EMBED + 'videoseries?list=' + encodeURIComponent(f.playlist) + '&rel=0&playsinline=1'
+    : CIN.EMBED + encodeURIComponent(f.youtube) + '?rel=0&playsinline=1';
+  CIN.watchUrl = (f) => f.playlist
+    ? 'https://www.youtube.com/playlist?list=' + encodeURIComponent(f.playlist)
+    : 'https://www.youtube.com/watch?v=' + encodeURIComponent(f.youtube);
   /** a film this copy of the game can actually put on the screen */
-  CIN.playable = (f) => !!f && (f.mp4 ? true : !!f.youtube && CIN.online());
+  CIN.playable = (f) => !!f && (f.mp4 ? true : !!(f.youtube || f.playlist) && CIN.online());
 
   /** Films added after the build, for a copy of the game already on a server: media/films/films.json
    *  holding the same records. It is OPTIONAL and its absence is not an error — a game opened from
@@ -23651,7 +23680,7 @@ void main(){
     r.then((res) => (res && res.ok ? res.json() : null))
       .then((list) => {
         if (!Array.isArray(list) || !list.length) return;
-        CIN.FILMS = list.filter((f) => f && f.id && f.title && (f.mp4 || f.youtube));
+        CIN.FILMS = list.filter((f) => f && f.id && f.title && (f.mp4 || f.youtube || f.playlist));
         if (GM.overlay === 'cinema') CIN.render(document.getElementById('sheet-body'));
       })
       .catch(() => { /* no films.json, or not served over http. The built-in list stands. */ });
@@ -23773,7 +23802,7 @@ void main(){
 
   function renderPlaying(body) {
     const f = CIN.playing;
-    if (f.youtube) return renderYouTube(body, f);
+    if (f.youtube || f.playlist) return renderYouTube(body, f);
     const src = CIN.BASE + f.mp4, poster = f.poster ? CIN.BASE + f.poster : '';
     body.innerHTML = '<figure class="wf-fig">'
       + '<video class="wf-v" controls playsinline preload="metadata"' + (poster ? ' poster="' + esc(poster) + '"' : '') + '>'
