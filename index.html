@@ -5184,6 +5184,54 @@ void main(){
         trees: [['umbrella', 0.40], ['knob', 0.28], ['snag', 0.32]],
         bush: [['sickle', 0.90], ['shrub', 0.10]],
         tree: 0.08, grow: 0.9, scrub: 0.20, grass: 1.3, grassMax: 1.05 },
+      // The east leg of the Airstrip Road, which ran through very nearly nothing: 21 plants inside
+      // 60 m at Airstrip Corner against 187 at the strip's start, and 0% of sight lines blocked
+      // for the last stretch into a junction with the Sicklebush Track, which is the thickest road
+      // on the reserve. You came off the open strip, crossed a quarter kilometre of mown verge and
+      // were in sekelbos, with nothing in between.
+      // IT IS NOT A BUG, and the mechanism is worth knowing before anyone tunes a multiplier at
+      // it. The road follows a trough in the thicket field -- 0.24-0.36 where the country either
+      // side runs 0.40-0.70 -- and TWO separate floors bite there. Woodland tree density is
+      // `0.045 + 0.42 * smooth(0.38, 0.78, thicket)`, which is flat at its 0.045 floor below 0.38;
+      // and the understorey count keys off `smooth(0.46, 0.96, thicket)`, which is flatly ZERO
+      // below 0.46. No `scrub` multiplier can lift zero, and because the understorey loop is
+      // NESTED INSIDE the tree loop, no trees also means no bush. That is how a stretch ends up
+      // with neither canopy nor scrub while every knob in the data looks reasonable.
+      // What belongs here is the reserve's own ground rather than more bush. Mongena is red vertic
+      // clay on the Springbok Flats at Dinokeng, and turf is the one soil trees genuinely struggle
+      // to hold: it shrinks and swells enough to shear a seedling's roots. Wagner's 1927 survey of
+      // the Flats has the turf grasslands "normally devoid of trees but supporting an abundant
+      // growth of dwarf, bush-like acacias"; the modern unit over the same ground is Clay Thorn
+      // Bushveld, an open thorn savanna. The sources differ on how treeless it ever was, probably
+      // because a century of land use sits between them, so this is built as the modern unit with
+      // the 1927 character in it: few trees, and the ones there KEPT SMALL by `grow`, over a low
+      // thorn scrub you can see across but not into, on grass.
+      // Measured against the rest of Mongena: 10.8 trees/ha against 18.8, mean tree scale 0.59
+      // against 0.77, and 56.4 bushes/ha against 38.3 -- so about FIVE bushes per tree where the
+      // reserve runs two. That ratio is the signature rather than the density, and it is what the
+      // suite asserts. On density, both numbers: the ellipse interior blocks 32% of sight lines
+      // against the reserve's 23%, while the road THROUGH it reads 17-26%, because the road
+      // corridor is thinner than the country beside it everywhere in this game. Either way it sits
+      // between the Monkey Thorn Grove at 23% and the Airstrip encroachment at 46%: open country
+      // with cover in it, not a second thicket.
+      // ⚠ A SODIC SITE WAS THE OBVIOUS GUESS AND WOULD HAVE BEEN WRONG. Sodic patches are the
+      // classic open, sparsely wooded ground of a GRANITE catena -- which is Knobthorn's geology
+      // (see its header), not this reserve's. The soil decided the plant list here, so check which
+      // map you are in before reaching for a landform.
+      // `grass: 1.5` is a push toward the standard 0.95 m cap, not past it: only `grassMax` lifts
+      // that cap, and this zone deliberately does not set one. Measured, the sward inside tops out
+      // at 0.73 m against 0.80 m for Mongena at large, so nothing here can swallow an animal --
+      // which is the trap the Old airstrip below had to be tuned out of, and it is avoided by not
+      // touching the cap rather than by picking a smaller number.
+      { name: 'Clay thorn flats', x: 990, z: 405, rx: 135, rz: 92, soft: 40,
+        thicket: 0.58, vary: 0.25,
+        // Flips the two grass cells on the leg to wood, which costs exactly one species there --
+        // blacksmith lapwing, a bird of short open ground beside water, with no water inside 260 m
+        // and the whole airstrip still grass 250 m west. Checked rather than assumed.
+        hab: 'wood',
+        trees: [['knob', 0.44], ['umbrella', 0.34], ['marula', 0.08], ['snag', 0.14]],
+        bush: [['sickle', 0.50], ['shrub', 0.38], ['guarri', 0.12]],
+        tree: 0.40, grow: 0.7, scrub: 0.85, grass: 1.5 },
       // Hyena Pan. Game walks to water, so the ground round a seasonal pan is the most worked-over
       // on the reserve: a wall of sekelbos out where the dung and the disturbance are, standing
       // dead wood in it, and then it opens.
@@ -9725,7 +9773,7 @@ void main(){
   LD.store = store;
   const reduce = (function () { try { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
   const coarse = (function () { try { return window.matchMedia && window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
-  const DEF = { throttleMode: 'hold', assist: 'assist', lookSens: 1, invertY: false, reducedMotion: reduce, steady: false, textScale: 1, contrast: false, touch: 'auto', hints: true, windowScale: 1, quality: coarse ? 'low' : 'medium', minimap: true, markers: 'auto', aimAssist: true, arrival: true, volume: 0.7, mute: false, coarse };
+  const DEF = { throttleMode: 'hold', assist: 'assist', lookSens: 1, invertY: false, reducedMotion: reduce, steady: false, textScale: 1, contrast: false, touch: 'auto', hints: true, windowScale: 1, quality: coarse ? 'low' : 'medium', minimap: true, markers: 'auto', aimAssist: true, arrival: true, volume: 0.7, mute: true, coarse };
   LD.settings = Object.assign({}, DEF, store.get('settings', {}));
   LD.settings.coarse = coarse;
   LD.saveSettings = () => store.set('settings', LD.settings);
@@ -17510,6 +17558,13 @@ void main(){
     hand: [[0, -0.15, 0.26, 0.24], [-0.26, 0.22, 0.09, 0.22], [-0.08, 0.3, 0.09, 0.24], [0.1, 0.3, 0.09, 0.24], [0.27, 0.2, 0.09, 0.2]],
     sprawl: [[0, 0, 0.26, 0.26], [-0.3, 0.24, 0.07, 0.2], [0, 0.32, 0.07, 0.2], [0.3, 0.24, 0.07, 0.2]],
     bird: [[0, 0.1, 0.06, 0.26], [-0.26, 0.2, 0.05, 0.22], [0.26, 0.2, 0.05, 0.22], [0, -0.22, 0.05, 0.16]],
+    // A BOOT, which is not an animal and is the whole point of it. The one print in this table
+    // that nothing in the reserve leaves: a lugged sole, forefoot and heel with the instep
+    // bridged out, because a boot does not press its arch into the ground. It is here rather
+    // than in the scenario that uses it for the reason `TR.stamp` is exported at all -- a print
+    // shape is drawn the same way wherever it appears, and a second stamping routine somewhere
+    // else is how two kinds of print end up looking like two different games.
+    boot: [[0, 0.17, 0.19, 0.31], [0, -0.27, 0.15, 0.19]],
   };
   /** one print, pressed into the ground at (x,z) facing `ang`, as a flat ring of triangles */
   function stamp(g, x, z, ang, size, foot, col) {
@@ -17795,6 +17850,10 @@ void main(){
                    the live scenario the moment `afoot` goes false, which is right for every
                    single-window scenario and fatal for a sequence that ENDS with being driven
                    out. A holding scenario's stage ticks must cope with `LD.arrival.on` false.
+     A beat's `right`/`wrong`/`none` may also carry `stop: true`, which ends the SEQUENCE there
+     and goes to `finish()` without ending the drive -- for a player who declined the thing the
+     rest of the beats were about. It is not `end: true`, which ends the drive.
+
        finish(sit) -> { title, guide, fact, pts, result } once the beats run out: the one summary
                    row for the whole sequence. Stages do not write rows of their own -- `sit.tally`
                    holds what happened in each -- so the drive summary gets one line, not five.
@@ -18035,6 +18094,13 @@ void main(){
       endDriveWith(sc, r);
       return;
     }
+    // A beat may end the SEQUENCE without ending the DRIVE, and the two are not the same thing.
+    // `end: true` above is a dead client; `stop: true` is a player who declined the thing the
+    // remaining beats were about -- walked past the sign, or did not call it in, or waved the
+    // unit off -- so there is no longer a situation for those beats to judge. Marching through
+    // them anyway would make the game ask about a tracking follow that nobody is on. It goes
+    // straight to `finish()`, which still writes the one summary row the sequence owes.
+    if (r && r.stop === true) { finishStaged(); return; }
     const next = sit.stage + 1;
     if (next >= sc.stages.length) { finishStaged(); return; }
     sit.stage = next; sit.stageT = 0;
@@ -19871,6 +19937,611 @@ void main(){
     },
   });
 
+  /* ================= scenario 13: human sign on the tracks =================
+     Joel's own, and the one that puts this game in the room with the organisation that is paying
+     for it: "while the player is out looking for spoor they notice a human footprint or boot
+     print among the tracks. one of the spoor tracks also looks slightly off -- the game ranger
+     points out it could be a poacher wearing shoes made to leave animal shaped prints, to throw
+     off the anti-poaching units."
+
+     THE DISGUISED SOLE IS REAL and so is the way it is caught, and both halves have to be right
+     or this is a game teaching somebody a folk tale. Carved soles -- a hoof or a pad cut into
+     wood or rubber and strapped under a boot -- have been used by poachers to walk a patrol's
+     own ground and have it read as game. What defeats them is not the print, it is the TRAIL,
+     and that is the lesson in here:
+
+       THE PATTERN. A four-footed animal does not walk in two tracks. A kudu lays four prints in
+       a group with the hind foot coming down in or beside the front one -- registration -- and
+       its line opens and closes as it feeds. A man lays left, right, left, in two tracks, at
+       about three quarters of a metre, and he does it whatever is strapped to his feet.
+       THE SAMENESS. A real hoof is a record of weight moving: it digs at the toe going uphill,
+       splays on soft ground, slides where it was set down. A carved sole stamps the same shape
+       at the same depth every single time, and that evenness is the thing that looks wrong
+       before you can say why.
+       THE PURPOSE. Game wanders, stops, feeds, mills about. This trail goes somewhere.
+     And the giveaway in this one is the ordinary one: in a group of four, one man did not
+     bother, and his boot is sitting across the kudu's line.
+
+     WHAT A GUIDE ACTUALLY DOES ABOUT IT is the other half, and it is three things: report it
+     with the time and the place, keep off the sign, and do not follow it yourself. The sign is
+     the evidence and a party of tourists walking over it destroys the only thing the unit has to
+     work with. Following armed men on foot is how guides are killed. So the scenario pays for
+     reporting and photographing and standing still, and never for being brave.
+
+     SHAPE. A staged sequence -- read the sign, call it in, wait and record it, go with the unit
+     or stay, walk behind them, hold back while they work. Joel settled the three open questions
+     himself: on foot only, the wait filled with evidence work rather than idled through, the
+     follow played and the arrest watched, and no report costs you the points and Sipho's
+     reckoning rather than putting a dead animal in front of a family.
+
+     PRIO 26 puts it behind every lethal scenario and in front of every gentle one. A lion that
+     walks in while the unit is tracking takes the floor, because it is real and it is a lion;
+     the wind cannot, because losing a four-minute sequence to a breeze would be absurd. It
+     leaves an `aborted` row either way, which is the engine's own answer to that. */
+  const SIGN_FIND = 7;          // how close before you are standing on it
+  const SIGN_WALK = 38;         // walk this far off while it is live and you have walked past it
+  const TRAMPLE_R = 1.0;        // step inside this of a print and you have walked the sign out
+  const SHOT_R = 8;             // a photograph taken this close to the sign is a photograph OF it
+  const APU_ETA = 45;           // seconds from the radio call to the unit's vehicle arriving
+  const TEAM_WALK = 1.8;        // m/s -- the crew coming in off the vehicle, in a hurry
+  const TRACK_WALK = 1.15;      // m/s -- the lead tracker on the line, which is slower than a walk
+  const FOLLOW_FAR = 55;        // lose this much ground and you have lost them
+  const CAMP_HOLD = 22;         // metres: no closer while they work
+  const POACH_PTS = { sign: 60, report: 150, evidence: 90, go: 40, follow: 110, hold: 120, all: 120 };
+  const mdl = M.create();
+
+  /** the line a man walks: two tracks, left and right, at a man's stride, whatever is on his feet */
+  function manLine(x, z, ang, n, spacing, gap) {
+    const fx = U.hx(ang), fz = U.hz(ang), ux = -fz, uz = fx, out = [];
+    for (let i = 0; i < n; i++) {
+      const t = (i - (n - 1) / 2) * spacing, s = (i % 2 ? 1 : -1) * gap;
+      out.push({ x: x + fx * t + ux * s, z: z + fz * t + uz * s, ang });
+    }
+    return out;
+  }
+  /** where they went: a line of travel out of the sign, which is what the unit will follow */
+  function poachLine(x, z, ang, len) {
+    const pts = [{ x, z }];
+    let a = ang, cx = x, cz = z;
+    for (let i = 0, n = Math.round(len / 2.4); i < n; i++) {
+      a += rnd(-0.09, 0.09);
+      let moved = false;
+      for (let t = 0; t < 10; t++) {
+        const nx = cx + U.hx(a) * 2.4, nz = cz + U.hz(a) * 2.4;
+        if (W.inBounds(nx, nz, 70) && W.waterDepthAt(nx, nz) < -0.4) { cx = nx; cz = nz; moved = true; break; }
+        a += 0.7;
+      }
+      if (!moved) break;
+      pts.push({ x: cx, z: cz });
+    }
+    return pts;
+  }
+  /** walk a polyline at a fixed spacing, which is how a line of FOOTPRINTS is laid down a trail:
+   *  the trail's own points are 2.4 m apart and a man's stride is three quarters of a metre, so
+   *  one print per trail point would be a dotted line rather than somebody walking. */
+  function alongLine(pts, spacing, fn) {
+    let carry = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i - 1], q = pts[i];
+      const dx = q.x - p.x, dz = q.z - p.z, len = Math.hypot(dx, dz);
+      if (len < 1e-4) continue;
+      const a = Math.atan2(dz, dx);
+      let t = carry;
+      while (t < len) { fn(p.x + dx * (t / len), p.z + dz * (t / len), a); t += spacing; }
+      carry = t - len;
+    }
+  }
+  /** put the sign where the player is already reading tracks: on an animal trail, a little way
+   *  along it. Laying it in open veld would be a marker; laying it across the spoor is the brief. */
+  function placeSign(AR) {
+    const TR = LD.tracks;
+    if (!TR || !TR.trails || !TR.trails.length) return null;
+    // a trail the player has already cut first: "among the tracks" means among tracks they know
+    // about. Anything else is a thing that merely happens to be nearby.
+    const trails = TR.trails.slice().sort((a, b) => (b.found ? 1 : 0) - (a.found ? 1 : 0));
+    for (const t of trails) {
+      if (!t.pts || t.pts.length < 40) continue;
+      let i0 = 0, bd = 1e9;
+      for (let i = 0; i < t.pts.length; i++) {
+        const q = Math.hypot(t.pts[i].x - AR.x, t.pts[i].z - AR.z);
+        if (q < bd) { bd = q; i0 = i; }
+      }
+      if (bd > 80) continue;
+      // along the trail in the direction of travel -- the way they will be walking anyway
+      const i = Math.min(t.pts.length - 6, i0 + 8 + Math.floor(Math.random() * 16));
+      if (i <= i0 + 3) continue;
+      const p = t.pts[i], q = t.pts[i - 1];
+      const d = Math.hypot(p.x - AR.x, p.z - AR.z);
+      if (d < 11 || d > 95) continue;
+      if (!W.inBounds(p.x, p.z, 110) || W.waterDepthAt(p.x, p.z) > -0.5) continue;
+      // they crossed the game path at an angle and carried on, which is what makes the two lines
+      // legible as two different things rather than one confused one
+      const along = U.headingTo(p.x - q.x, p.z - q.z);
+      const ang = U.wrapPi(along + (Math.random() < 0.5 ? -1 : 1) * rnd(0.55, 1.1));
+      const sp = t.sp;
+      const P = {
+        x: p.x, z: p.z, ang, sp, foot: t.foot,
+        size: Math.max(0.17, (t.size || 0.085) * 1.85),
+        boots: manLine(p.x, p.z, ang, 5, 0.78, 0.10),
+        fakes: manLine(p.x - U.hz(ang) * -1.35, p.z + U.hx(ang) * -1.35, ang, 6, 0.76, 0.09),
+        trail: null, found: false, reported: false, team: null, camp: null, t0: 0,
+      };
+      P.trail = poachLine(p.x, p.z, ang, 96);
+      DG.poach = P; DG.dirty = true;
+      return P;
+    }
+    return null;
+  }
+  /** the nearest print of either line, for the one thing you must not do to a piece of sign */
+  function trampling(AR) {
+    const P = DG.poach;
+    if (!P) return false;
+    for (const a of [P.boots, P.fakes]) for (const p of a) if (Math.hypot(p.x - AR.x, p.z - AR.z) < TRAMPLE_R) return true;
+    return false;
+  }
+  const signDist = (AR) => (DG.poach && AR ? Math.hypot(DG.poach.x - AR.x, DG.poach.z - AR.z) : Infinity);
+
+  /* ---- the unit: a vehicle that drives in, three people who get out and walk ---- */
+  function callUnit() {
+    const P = DG.poach;
+    // on the nearest road if there is one in reach, because that is how they would come
+    const rn = W.roadNear(P.x, P.z, 260);
+    let a = Math.random() * U.TAU;
+    if (rn) a = U.headingTo(rn.x - P.x, rn.z - P.z);
+    let vx = 0, vz = 0, got = false;
+    for (let k = 0; k < 12; k++) {
+      const aa = a + k * (U.TAU / 12);
+      const tx = P.x + U.hx(aa) * 110, tz = P.z + U.hz(aa) * 110;
+      if (!W.inBounds(tx, tz, 30) || W.waterDepthAt(tx, tz) > -0.4) continue;
+      vx = tx; vz = tz; a = aa; got = true; break;
+    }
+    if (!got) { vx = P.x + U.hx(a) * 110; vz = P.z + U.hz(a) * 110; }
+    const stopD = 28;
+    P.team = {
+      veh: { x: vx, z: vz, h: U.headingTo(P.x - vx, P.z - vz) },
+      stop: { x: P.x + U.hx(a) * stopD, z: P.z + U.hz(a) * stopD },
+      crew: [
+        { x: vx, z: vz, h: 0, pose: 'stand', v: 0, lead: true },
+        { x: vx, z: vz, h: 0, pose: 'stand', v: 1 },
+        { x: vx, z: vz, h: 0, pose: 'stand', v: 2 },
+      ],
+      state: 'driving', i: 0, t: 0,
+    };
+  }
+  /** walk one figure towards a point; true once it is there */
+  function stepTo(c, tx, tz, sp, dt) {
+    const dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz);
+    if (d < 0.3) return true;
+    const k = Math.min(1, sp * dt / d);
+    c.x += dx * k; c.z += dz * k; c.h = U.headingTo(dx, dz);
+    return false;
+  }
+  /** the crew in a loose file behind whatever the lead is doing */
+  function fileUp(T, tx, tz, sp, dt) {
+    let there = false;
+    for (let i = 0; i < T.crew.length; i++) {
+      const c = T.crew[i], back = i * 3.1;
+      const a = U.headingTo(tx - c.x, tz - c.z);
+      const gx = tx - U.hx(a) * back, gz = tz - U.hz(a) * back;
+      const at = stepTo(c, gx, gz, sp, dt);
+      if (i === 0) there = at;
+    }
+    return there;
+  }
+  /** where the lead tracker is on the line, as a point */
+  function leadAt(P) {
+    const i = U.clamp(Math.floor(P.team.i), 0, P.trail.length - 1);
+    return P.trail[i];
+  }
+  /** how far along the poachers' line the player has got, in trail steps */
+  function playerIndex(P, AR) {
+    let bi = 0, bd = 1e9;
+    for (let i = 0; i < P.trail.length; i++) {
+      const q = Math.hypot(P.trail[i].x - AR.x, P.trail[i].z - AR.z);
+      if (q < bd) { bd = q; bi = i; }
+    }
+    return { i: bi, d: bd };
+  }
+
+  DG.define({
+    id: 'poach',
+    name: 'Human sign on the tracks',
+    prio: 26,
+    always: true,
+    scanEvery: 0.4,
+    every: 6,
+    cool: 240,
+    reset() { DG.poach = null; DG.poachDone = false; },
+    ensure(AR) {
+      if (DG.poachDone) return;
+      const d = GM.drive;
+      if (!d || d.elapsed < 45) return;         // not in the first minute of a walk
+      // Sign the player has walked away from without ever cutting is sign that is not going to
+      // happen: the trail it was laid on has long since been dropped by the spoor system, and
+      // leaving it there means the one scenario in the game that is ABOUT this organisation
+      // quietly never fires again for the rest of the drive. Lay it again, where they are now.
+      if (DG.poach) {
+        if (DG.poach.found || Math.hypot(DG.poach.x - AR.x, DG.poach.z - AR.z) < 400) return;
+        DG.poach = null; DG.dirty = true;
+      }
+      placeSign(AR);
+    },
+    scan(AR) {
+      const P = DG.poach;
+      if (!P || P.found) return null;
+      if (signDist(AR) > SIGN_FIND) return null;
+      P.found = true; DG.dirty = true;
+      return { P, read: false, reported: false, shot: false, trampled: false, follow: false };
+    },
+    begin(sit) {
+      LD.ui.announce('Human tracks among the spoor');
+      guideSay('Stand still a moment. Look down, just there, across the ' + sit.P.sp.name.toLowerCase()
+        + '’s line — that is a BOOT. A man walked through here this morning, and he was not alone.', 14);
+    },
+    stages: [
+      /* ---- 0. read the sign. The teaching beat, and the reason the scenario exists. ---- */
+      {
+        id: 'sign', window: 45,
+        begin(sit) { sit.away = 0; },
+        act(sit, what) {
+          if (what === 'read' || what === undefined) { sit.read = true; return true; }
+          return false;
+        },
+        tick(sit) {
+          const AR = LD.arrival;
+          if (sit.read) return 'right';
+          if (!AR || !AR.on) return 'wrong';
+          return signDist(AR) > SIGN_WALK ? 'wrong' : null;
+        },
+        prompt(sit) {
+          const AR = LD.arrival, d = Math.round(signDist(AR));
+          const key = !(LD.settings.coarse && IN.lastDevice !== 'keys') ? ' <span class="q">' + esc(IN.label('special')) + '</span>' : '';
+          return '<button type="button" class="board" data-dg="read">Read the sign' + key + '</button>'
+            + '<span class="drone-hud">HUMAN SIGN · ' + d + ' m</span>';
+        },
+        right(sit) {
+          return {
+            pts: POACH_PTS.sign, title: 'Read the human sign',
+            secs: 20,
+            line: 'Four of them, in a file, heading for the river line. And now look at the ' + sit.P.sp.name.toLowerCase()
+              + ' tracks beside the boot, because that is the clever part: TWO tracks, left and right, three quarters of a metre apart, '
+              + 'every print the same depth and the same shape. No animal walks like that. That is a man with a hoof cut into the sole of his shoe, '
+              + 'walking in a straight line to wherever he is going, and it is meant for us.',
+            fact: 'A carved sole — a hoof or a pad cut into wood or rubber and strapped under a boot — is a real trick, used to make a patrol read a party of men as game. It is beaten by the TRAIL, never by the print. A four-footed animal lays its prints in groups of four, with the hind foot coming down in or beside the front one, and it wanders as it feeds; a man lays two tracks at his own stride and goes somewhere. And a real hoof digs at the toe, splays on soft ground and slides where it was set down, because it is a record of weight moving. A stamped sole is the same every time, and that evenness is what looks wrong before you can say why.',
+          };
+        },
+        wrong() {
+          return {
+            stop: true, title: 'Walked past human sign',
+            line: 'You have walked off it. That was a boot print on a game path, in a reserve with rhino on it, and it is now behind us.',
+            should: 'Have stopped and read it. Human sign on a game path is the one thing out here worth more than a sighting, and all it costs you is two minutes on your knees looking at it.',
+          };
+        },
+      },
+      /* ---- 1. the decision: call it in, or do not ---- */
+      {
+        id: 'report', window: 60,
+        begin() {
+          guideSay('Right. We do three things and we do them in this order. We CALL IT IN — the unit wants the place and the time and they want it now. '
+            + 'We keep OFF the sign. And we do not follow it ourselves, ever, whatever you are feeling about it. Get on the radio.', 15);
+        },
+        act(sit, what) {
+          if (what === 'radio' || what === undefined) { sit.reported = true; return true; }
+          return false;
+        },
+        tick(sit) {
+          const AR = LD.arrival;
+          if (sit.reported) return 'right';
+          if (!AR || !AR.on) return 'wrong';
+          return signDist(AR) > SIGN_WALK * 1.6 ? 'wrong' : null;
+        },
+        prompt() {
+          const key = !(LD.settings.coarse && IN.lastDevice !== 'keys') ? ' <span class="q">' + esc(IN.label('special')) + '</span>' : '';
+          return '<button type="button" class="board" data-dg="radio">Radio the anti-poaching unit' + key + '</button>'
+            + '<span class="drone-hud">REPORT IT · place, time, what you can see</span>';
+        },
+        right() {
+          return {
+            pts: POACH_PTS.report, title: 'Reported it to the anti-poaching unit',
+            secs: 16,
+            line: 'Control, Sipho — human sign on the game path, four on foot, one in boots and the rest in carved soles, heading north-east towards the river. '
+              + 'Fresh this morning. We are standing off it and we are not following. … They have a patrol on the cutline. They are coming.',
+          };
+        },
+        wrong() {
+          return {
+            stop: true, title: 'Did not report the sign',
+            line: 'You have let it go. I will say this plainly, because it is the only part of this morning that was not about photography: '
+              + 'the unit did not know, so nobody went, and whatever those four came in for they got a clear run at.',
+            should: 'Have radioed it in the moment you read it. A report is a place, a time and what you can see, and it is the whole of a visitor’s job — the unit has trackers, dogs and a control room, and none of it starts moving until somebody says where.',
+            fact: 'Reserves run on reports. Rangers cannot be everywhere, so the sightings that matter most are the ones phoned in by guides, pilots, neighbours and guests. An unreported snare line or set of tracks is the single cheapest thing a poaching party gets.',
+          };
+        },
+      },
+      /* ---- 2. the wait, which is work: record it and keep off it ---- */
+      {
+        id: 'evidence', window: APU_ETA + 25,
+        begin(sit) {
+          const d = GM.drive;
+          sit.photos0 = d && d.photos ? d.photos.length : 0;
+          sit.clear = false;
+          guideSay('They are on their way. While we wait, do the thing you have been doing all morning: PHOTOGRAPH IT. '
+            + 'The boot, the fake line, both together if you can get them. A picture with a time on it is a case. '
+            + 'Three people’s memory of a footprint is not. And walk round it, not over it.', 15);
+        },
+        tick(sit, dt) {
+          const AR = LD.arrival, d = GM.drive;
+          if (!AR || !AR.on) return sit.stageT > APU_ETA ? 'none' : null;
+          // the one way to ruin it, and it cannot arm until they have been clear of the prints --
+          // the scenario fires with the player standing in the middle of them
+          const near = trampling(AR);
+          if (!near) sit.clear = true;
+          else if (sit.clear && !sit.trampled) {
+            sit.trampled = true;
+            LD.ui.toast('You are standing on it. Back off — every print you walk out is one the trackers do not get.', 'warn', 8);
+          }
+          if (d && d.photos) {
+            for (let i = sit.photos0; i < d.photos.length; i++) {
+              sit.photos0 = i + 1;
+              if (signDist(AR) <= SHOT_R && !sit.shot) {
+                sit.shot = true;
+                LD.ui.toast('Got it. That photograph is the first piece of evidence anybody has.', 'good', 6);
+              }
+            }
+          }
+          if (sit.stageT < APU_ETA) return null;
+          return sit.shot && !sit.trampled ? 'right' : 'none';
+        },
+        prompt(sit) {
+          const left = Math.max(0, Math.ceil(APU_ETA - sit.stageT));
+          const eta = 'UNIT INBOUND · ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+          const job = sit.shot ? 'photographed · stay off the sign' : 'photograph the sign · stay off it';
+          return '<span class="board" style="color:#ffe9cf">' + eta + '<span class="q"> · ' + job + '</span></span>';
+        },
+        right() {
+          return {
+            pts: POACH_PTS.evidence, title: 'Photographed the sign and kept off it',
+            line: 'Good. Photographs, and the sign itself still readable. That is exactly what they want to find when they get here.',
+            fact: 'Sign is evidence and it is perishable. A party walking over a track line destroys the only thing a tracker has to work with — the stride, the depth, the direction and how long ago. The rule everywhere is the same: photograph it, mark where it is, and stand off it.',
+          };
+        },
+        none(sit) {
+          return {
+            title: sit.trampled ? 'Walked over the sign' : 'No record of the sign',
+            line: sit.trampled
+              ? 'They are nearly here, and we have been standing all over it. Next time: round it, never through it.'
+              : 'They are nearly here and we have no picture of it. Not fatal. It would have been worth having.',
+          };
+        },
+      },
+      /* ---- 3. they arrive, and you choose ---- */
+      {
+        id: 'arrive', window: 55,
+        begin() {
+          callUnit();
+          guideSay('There — vehicle on the cutline. That is them.', 8);
+          LD.ui.announce('The anti-poaching unit is arriving');
+        },
+        tick(sit, dt) {
+          const P = sit.P, T = P.team;
+          if (!T) return 'none';
+          if (T.state === 'driving') {
+            const done = stepTo(T.veh, T.stop.x, T.stop.z, 11, dt);
+            for (const c of T.crew) { c.x = T.veh.x; c.z = T.veh.z; c.h = T.veh.h; }
+            if (done) { T.state = 'walking'; }
+            return null;
+          }
+          if (T.state === 'walking') {
+            if (fileUp(T, P.x, P.z, TEAM_WALK, dt)) {
+              T.state = 'reading'; T.t = 0;
+              T.crew[0].pose = 'kneel';
+              guideSay('Let him read it. … Four, he says, and the one in boots is carrying something heavy — look at the depth on that heel. '
+                + 'They are going with it. You can walk in behind us if you want to see how this is done, and if you do, you stay behind me and you say nothing.', 16);
+            }
+            return null;
+          }
+          if (sit.follow) return 'right';
+          if (sit.stay) return 'none';
+          T.t += dt;
+          return null;
+        },
+        act(sit, what) {
+          const T = sit.P.team;
+          if (!T || T.state !== 'reading') return false;
+          if (what === 'follow') { sit.follow = true; return true; }
+          if (what === 'stay') { sit.stay = true; return true; }
+          if (what === undefined) { sit.follow = true; return true; }
+          return false;
+        },
+        prompt(sit) {
+          const T = sit.P.team;
+          if (!T || T.state !== 'reading') {
+            return '<span class="board" style="color:#ffe9cf">ANTI-POACHING UNIT ARRIVING<span class="q"> · stand where you are</span></span>';
+          }
+          return '<button type="button" class="board" data-dg="follow">Go with the unit</button>'
+            + '<button type="button" class="board" data-dg="stay">Stay here</button>';
+        },
+        right() {
+          return { pts: POACH_PTS.go, title: 'Went with the unit', line: 'Behind me. Single file, in my footprints, and not a word.' };
+        },
+        none() {
+          return {
+            stop: true, title: 'Reported it and stood off',
+            line: 'That is the right answer more often than not, and nobody will think less of you for it. They have it from here.',
+          };
+        },
+      },
+      /* ---- 4. the follow, which is played ---- */
+      {
+        // `late: 'none'` rather than the default `wrong`. A window that runs out on this beat means
+        // somebody who dawdled, and `wrong` here says "you got out in front of the tracker" — a
+        // sentence about a thing they did not do. Losing them is the honest reading of being slow.
+        id: 'follow', window: 150, late: 'none',
+        begin(sit) {
+          const T = sit.P.team;
+          T.state = 'tracking'; T.i = 0; T.crew[0].pose = 'stand';
+          sit.ahead = 0; sit.lost = 0;
+          guideSay('He is on it. Watch how slowly he goes — a tracker on a hot line moves at half walking pace, because the moment he loses it '
+            + 'we are all standing in the bush with nothing. Keep BEHIND him. Get out in front and you are walking on the one thing holding this together.', 16);
+        },
+        tick(sit, dt) {
+          const AR = LD.arrival, P = sit.P, T = P.team;
+          if (!AR || !AR.on) return 'none';
+          const pi = playerIndex(P, AR);
+          const lead = leadAt(P);
+          const gap = Math.hypot(lead.x - AR.x, lead.z - AR.z);
+          // he does not walk away from a client who is keeping up; he does wait for one who is not
+          if (gap < FOLLOW_FAR) T.i = Math.min(P.trail.length - 1, T.i + (TRACK_WALK * dt) / 2.4);
+          const tgt = leadAt(P);
+          fileUp(T, tgt.x, tgt.z, TRACK_WALK * 1.6, dt);
+          if (pi.i > Math.floor(T.i) + 3) { sit.ahead += dt; if (sit.ahead > 3) return 'wrong'; } else sit.ahead = Math.max(0, sit.ahead - dt * 0.5);
+          if (gap > FOLLOW_FAR) { sit.lost += dt; if (sit.lost > 8) return 'none'; } else sit.lost = Math.max(0, sit.lost - dt);
+          return T.i >= P.trail.length - 2 ? 'right' : null;
+        },
+        prompt(sit) {
+          const AR = LD.arrival, lead = leadAt(sit.P);
+          const gap = AR && AR.on ? Math.round(Math.hypot(lead.x - AR.x, lead.z - AR.z)) : 0;
+          const warn = sit.ahead > 0.6 ? 'GET BACK BEHIND HIM' : sit.lost > 1 ? 'YOU ARE LOSING THEM' : 'STAY BEHIND THE TRACKERS';
+          const col = sit.ahead > 0.6 || sit.lost > 1 ? '#ffd7cf' : '#ffe9cf';
+          return '<span class="board" style="color:' + col + '">' + warn + '<span class="q"> · ' + gap + ' m · ' + esc(DG.windWord()) + '</span></span>';
+        },
+        right() {
+          return {
+            pts: POACH_PTS.follow, title: 'Walked the line behind the trackers',
+            line: 'There it is — fence line, and they went over it here. He has not put a foot wrong in four hundred metres.',
+            fact: 'Tracking a party on foot is the oldest part of this work and still the most effective. A good tracker reads the stride for how fast they were moving, the depth for what they are carrying, and the edges of the print for how long ago — and a unit that knows all three can get in front of a party rather than walking in behind them.',
+          };
+        },
+        wrong(sit) {
+          sit.blown = true;
+          return {
+            title: 'Got out in front of the tracker',
+            line: 'BACK. You are on the line — your prints are now in among theirs and he has to sort yours out of it. Behind me, and stay there.',
+            should: 'Have walked behind the lead tracker, in his footprints, the whole way. On a follow the client is the last thing in the file and the quietest thing in it.',
+          };
+        },
+        none() {
+          return {
+            title: 'Lost the unit',
+            line: 'We have lost them. They were not going to stop for us and they should not have.',
+          };
+        },
+      },
+      /* ---- 5. the arrest, which is watched ---- */
+      {
+        id: 'arrest', window: 70,
+        begin(sit) {
+          const P = sit.P, end = P.trail[P.trail.length - 1];
+          const a = U.headingTo(end.x - P.trail[Math.max(0, P.trail.length - 6)].x, end.z - P.trail[Math.max(0, P.trail.length - 6)].z);
+          const cx = end.x + U.hx(a) * 38, cz = end.z + U.hz(a) * 38;
+          P.camp = {
+            x: cx, z: cz,
+            men: [
+              { x: cx, z: cz, h: a + Math.PI, pose: 'kneel', v: 0 },
+              { x: cx + U.hx(a + 1.4) * 2.4, z: cz + U.hz(a + 1.4) * 2.4, h: a + Math.PI + 0.4, pose: 'stand', v: 1 },
+            ],
+          };
+          sit.aT = 0; sit.closed = false;
+          guideSay('DOWN. Down, now, and do not move. They are there — in the shade on the far side, and they have not seen us. '
+            + 'Stay here with me. Photographs of the sign, yes, all you like. Photographs of these men’s faces, no — that is the unit’s business and not ours.', 16);
+          LD.ui.announce('Stay back — the unit is going in');
+        },
+        tick(sit, dt) {
+          const AR = LD.arrival, P = sit.P, T = P.team, C = P.camp;
+          sit.aT += dt;
+          // the unit closes the last of it and takes them
+          const a = U.headingTo(C.x - leadAt(P).x, C.z - leadAt(P).z);
+          const hold = { x: C.x - U.hx(a) * 10, z: C.z - U.hz(a) * 10 };
+          fileUp(T, hold.x, hold.z, 1.6, dt);
+          if (sit.aT > 18 && !sit.called) {
+            sit.called = true;
+            LD.ui.toast('“Stop. Hands where I can see them — on the ground, now.”', 'warn', 7);
+            for (const m of C.men) { m.pose = 'stand'; m.h = U.headingTo(T.crew[0].x - m.x, T.crew[0].z - m.z); }
+          }
+          if (sit.aT > 22) for (const m of C.men) m.pose = 'kneel';
+          if (sit.aT > 25 && !sit.cuffed) { sit.cuffed = true; T.crew[1].pose = 'kneel'; }
+          if (AR && AR.on && Math.hypot(C.x - AR.x, C.z - AR.z) < CAMP_HOLD) return 'wrong';
+          return sit.aT > 33 ? 'right' : null;
+        },
+        prompt(sit) {
+          const AR = LD.arrival, C = sit.P.camp;
+          const d = AR && AR.on ? Math.round(Math.hypot(C.x - AR.x, C.z - AR.z)) : 0;
+          return '<span class="board" style="color:#ffd7cf">STAY WHERE YOU ARE<span class="q"> · ' + d + ' m · let them work</span></span>';
+        },
+        right() {
+          return {
+            pts: POACH_PTS.hold, title: 'Held back and let them work',
+            line: 'That is it. Four of them, a rifle and a bag, and nobody hurt — which is the only version of this that counts as a good day. '
+              + 'And you did the thing that made it happen, which was to notice a boot print and pick up a radio.',
+            fact: 'Almost every arrest like this starts with somebody reporting sign — a track, a cut fence, a vulture, a shot heard at night — and ends with a unit that got in front of the party rather than behind it. The dangerous moment is the contact, which is why visitors and guides are kept out of it entirely.',
+          };
+        },
+        wrong() {
+          return {
+            title: 'Walked in on the arrest',
+            line: 'GET BACK. You are in it now — that is armed men, rangers with their blood up and you walking between them. There is no photograph here worth that.',
+            should: 'Have stayed exactly where you were put. A contact is the one part of this work a guest is never in, and the people going in need to know where every person in that bush is.',
+          };
+        },
+      },
+    ],
+    cancel(sit, v) {
+      // the sign has been dealt with either way: it does not get offered twice in one morning
+      if (v !== 'abort') { DG.poachDone = true; DG.poach = null; DG.dirty = true; }
+    },
+    finish(sit) {
+      const got = sit.tally.filter((x) => x.verdict === 'right').length;
+      const n = sit.tally.length;
+      const reported = sit.reported, went = sit.follow, held = sit.tally.some((x) => x.id === 'arrest' && x.verdict === 'right');
+      if (!sit.read) {
+        return {
+          result: 'wrong', title: 'Walked past human sign', pts: 0,
+          guide: 'We will not know what that was, and that is the end of it. Sign on a game path is worth more than any sighting you will get today, and it only works if somebody stops and looks at it.',
+        };
+      }
+      if (!reported) {
+        return {
+          result: 'wrong', title: 'Read the sign and let it go', pts: 0,
+          guide: 'You read it, and you read it correctly, and then nothing happened. I want you to sit with that one. The reading is the easy half — a tracker who does not report is a man with an interesting story.',
+          fact: 'A reserve’s anti-poaching capability is mostly information. Patrols, dogs, cameras and a control room all exist to act on a report, and the people best placed to make one are the people already out in the bush: guides, pilots, neighbouring farmers and guests.',
+        };
+      }
+      if (!went) {
+        return {
+          result: 'right', title: 'Found human sign and reported it', pts: POACH_PTS.all * 0.5,
+          guide: 'You found it, you read it, you called it in and you stood off it. That is the whole of what we are for out here, and the rest of it is their job, not ours.',
+          fact: 'Visitors and guides are not expected to follow poachers and should never try. What is expected is exactly what you did: spot it, leave it alone, and get it to somebody with a radio and a vehicle.',
+        };
+      }
+      return {
+        result: held ? 'right' : 'wrong',
+        title: held ? 'Tracked a poaching party down with the unit' : 'Went in with the unit, and got in the way',
+        pts: held ? POACH_PTS.all : 0,
+        guide: held
+          ? 'Walk back and think about where that started. It started with you looking down at a kudu track and deciding that something about it was wrong. ' + got + ' of ' + n + ' right, and the four of them are in the back of a vehicle instead of in the bush tonight.'
+          : 'They got them, and they got them in spite of us. Go back over where you were standing when he told you to stop.',
+        fact: 'The carved sole is a real technique and so is the answer to it, and neither is a secret: a patrol reads the TRAIL rather than the print — the two-track line, the man’s stride, the sameness of every print, and the fact that it is going somewhere instead of feeding.',
+      };
+    },
+  });
+
+  /** stage the sign at a chosen spot, for the automated checks and for walking it by hand:
+   *  the scenario itself needs the player to be out on foot with live spoor near them, which a
+   *  test cannot wait around for. */
+  DG.debugPoach = function (x, z, ang) {
+    const sp = (LD.speciesById && (LD.speciesById.kudu || LD.speciesById.impala)) || null;
+    const a = ang === undefined ? 0.7 : ang;
+    const P = {
+      x, z, ang: a, sp: sp || { name: 'Kudu', id: 'kudu' }, foot: 'cloven', size: 0.19,
+      boots: manLine(x, z, a, 5, 0.78, 0.10),
+      fakes: manLine(x - U.hz(a) * -1.35, z + U.hx(a) * -1.35, a, 6, 0.76, 0.09),
+      trail: poachLine(x, z, a, 96),
+      found: false, reported: false, team: null, camp: null, t0: 0,
+    };
+    DG.poach = P; DG.poachDone = false; DG.dirty = true;
+    return P;
+  };
+
   /* ================= the burrows, drawn =================
      A hole in flat ground cannot be drawn in this renderer -- the terrain is one opaque sheet and
      there is nothing to cut it with. It does not need to be: a real warthog burrow is a hole in
@@ -19926,6 +20597,34 @@ void main(){
         }
       }
     }
+    // THE HUMAN SIGN, pressed into the same ground pass as every other print in the game. Two
+    // lines side by side, because that is the whole story: a boot, and beside it a line of
+    // hoof prints walking at a man's stride in two tracks. Both are drawn with the same stamp
+    // the spoor system uses, so a player who has spent the morning looking at tracks is looking
+    // at the same kind of thing here and can compare them without being told to.
+    const P = DG.poach;
+    if (P && TR && TR.stamp) {
+      const BOOT = 0.58;                                  // about twice life size, as the spoor is
+      // `ink` is the HOLE, so a SMALLER number is a DARKER print -- the spoor system's own scale,
+      // where a trail runs 0.13 at the fresh end to 0.26 at the old faint one. This sign is a few
+      // hours old at most and it is the thing the whole scenario turns on, so it is drawn at the
+      // fresh end. The first version used 0.24 and put the most important prints in the game at
+      // the faintest value on the scale: they were there, and from three metres they read as
+      // gravel. Same mistake the spoor itself made once, recorded at the top of 89-tracks.js.
+      const ink = (k) => [k * 0.86, k * 0.72, k * 0.6];
+      for (const b of P.boots) TR.stamp(mk, b.x, b.z, b.ang + Math.PI / 2, BOOT, 'boot', ink(0.11));
+      for (const f of P.fakes) TR.stamp(mk, f.x, f.z, f.ang + Math.PI / 2, P.size, P.foot, ink(0.13));
+      // the line they went out on is only drawn once it has been FOUND: until then the player is
+      // looking for a few prints in the dust, not following a road
+      if (P.found && P.trail) {
+        let k = 0;
+        alongLine(P.trail, 0.78, (x, z, a) => {
+          const ux = -Math.sin(a), uz = Math.cos(a), sd = (k++ % 2 ? 1 : -1) * 0.1;
+          TR.stamp(mk, x + ux * sd, z + uz * sd, a + Math.PI / 2, BOOT, 'boot', ink(0.13));
+          TR.stamp(mk, x + ux * (sd + 1.35), z + uz * (sd + 1.35), a + Math.PI / 2, P.size, P.foot, ink(0.15));
+        });
+      }
+    }
     // the snares: a loop of fencing wire hung in a gap between two stems, across a game path.
     // The wire is drawn about three times life size for the same reason the spoor is drawn at
     // twice -- a real snare is grey wire the thickness of a bootlace and you would walk into it
@@ -19977,13 +20676,35 @@ void main(){
     DG.dirty = false;
   }
   DG.draw = function (shadows) {
-    if (!GM.drive || (!DG.burrows.length && !DG.snares.length)) return;
+    if (!GM.drive || (!DG.burrows.length && !DG.snares.length && !DG.poach)) return;
     if (DG.dirty || (!geo && !marks && !holes)) build();
     if (geo) G.mesh(geo, null, { normal: 1, wrap: 0.5 });
     if (holes) G.mesh(holes, null, { unlit: 1 });
     if (marks) G.mesh(marks, null, { normal: 2, offset: 1.2, wrap: 0.6 });
     if (shadows) for (const b of DG.burrows) if (Math.hypot(b.x - V.cam.x, b.z - V.cam.z) < 90) shadows.push(b.x, b.y, b.z, 1.6, 1.4);
+    drawPeople(shadows);
   };
+  /* The anti-poaching unit, and whoever they came for. These MOVE, so they cannot go in the
+     geometry above with the prints -- they are drawn per frame, and they borrow the vet team's
+     figures and the game viewer's own body rather than growing a third slightly different person
+     and a second slightly different bakkie. */
+  function drawPeople(shadows) {
+    const P = DG.poach, VT = LD.vet;
+    if (!P || (!P.team && !P.camp) || !VT || !VT.personGeom) return;
+    const put = (c, car) => {
+      const y = W.heightAt(c.x, c.z);
+      M.trs(mdl, 0, c.x, y, c.z, Math.PI / 2 - c.h, 0, 0, 1);
+      if (car) {
+        G.mesh(V.geom, mdl, { normal: 1 }); G.mesh(V.geomTop, mdl, { normal: 1 });
+        if (shadows) shadows.push(c.x, y, c.z, 2.3, 1.4);
+      } else {
+        G.mesh(VT.personGeom(c.pose || 'stand', c.v || 0), mdl, { normal: 1 });
+        if (shadows) shadows.push(c.x, y, c.z, 0.45, 0.45);
+      }
+    };
+    if (P.team) { put(P.team.veh, true); for (const c of P.team.crew) put(c); }
+    if (P.camp) for (const m of P.camp.men) put(m);
+  }
 
   /* ---------- what the HUD says ---------- */
   DG.promptHtml = function () {
@@ -20231,18 +20952,68 @@ void main(){
   }
   /** the patch of ground the sun-shadow map should cover: around the vehicle, or around what the binoculars are on */
   const focus = { x: 0, y: 0, z: 0, r: 80 };
+  /* How far along the line of sight the ground is, by walking the heightfield; 0 for no ground
+     ahead at all. The zoomed branch below drops a small map on that point -- 13.6 m across at
+     this reserve's long end -- so it has to be the real point, and what this replaces was a
+     guess. It solved a right-angled triangle from the camera's height above its OWN ground and
+     the pitch, which answers "where would the ground be if it stayed flat and level from here to
+     there". The Lowveld is neither. Measured over 48 no-target frames with the binoculars up,
+     eight of them put the map off the ground the player was looking at, the worst by 46.8 m
+     against a map 19 m across, from two causes the numbers separate cleanly:
+       - the floor under the pitch term pinned the distance at camera-height/0.02, a flat 111 m
+         here, so every near-level look landed at 111 m whatever the ground was doing -- real
+         hits on those frames were at 113, 146, 152 and 158 m;
+       - on ground that falls away the triangle lands short: 66.9 m against a real 90.5, 70.6
+         against 93.5, 90.9 against 123.5.
+     The step grows with distance and with the height still to lose, so a level sweep is about
+     forty lookups rather than a fixed march, and the bracket is closed by bisection because out
+     at 300 m a single step is metres wide. Shadow casters are culled against the shadow frustum
+     and not the camera's (W.drawCasters, WL.drawCasters both test G.planes), so a point several
+     hundred metres out really does get drawn into the map. */
+  const SIGHT_FAR = 520;
+  function groundAhead(c, fx, fz) {
+    const fy = Math.tan(c.pitch);
+    if (fy > 0.26) return 0;                                  // well above the horizon: no ground to centre on
+    let d = 2, a = c.y + fy * d - W.heightAt(c.x + fx * d, c.z + fz * d);
+    if (a <= 0) return d;                                     // ground against the lens
+    for (let i = 0; i < 96 && d < SIGHT_FAR; i++) {
+      const nd = d + Math.max(1.5 + d * 0.05, a * 0.8);
+      const na = c.y + fy * nd - W.heightAt(c.x + fx * nd, c.z + fz * nd);
+      if (na <= 0) {
+        let lo = d, hi = nd;
+        for (let k = 0; k < 6; k++) {
+          const md = (lo + hi) / 2;
+          if (c.y + fy * md - W.heightAt(c.x + fx * md, c.z + fz * md) > 0) lo = md; else hi = md;
+        }
+        return (lo + hi) / 2;
+      }
+      d = nd; a = na;
+    }
+    return 0;
+  }
+  /** the whole patch in front of the vehicle: the right answer whenever there is no one thing to centre on */
+  function focusWide(c, fx, fz) {
+    focus.r = Q.shadowR; focus.x = c.x + fx * focus.r * 0.55; focus.z = c.z + fz * focus.r * 0.55;
+  }
   function shadowFocus(v) {
     const c = v.cam, fx = U.hx(c.yaw), fz = U.hz(c.yaw);
     if (v.zoom > 1.5) {
       const t = v.drive && GM.drive && GM.drive.target;
-      let d = t ? Math.hypot(t.x - c.x, t.z - c.z) : 0;
-      if (!d) { const drop = Math.max(0.02, -Math.tan(c.pitch)); d = U.clamp((c.y - W.heightAt(c.x, c.z)) / drop, 25, 260); }
-      focus.r = U.clamp(d * Math.tan(c.fov / 2) * 2.6 + 9, 14, Q.shadowR);
-      focus.x = t ? t.x : c.x + fx * d; focus.z = t ? t.z : c.z + fz * d;
-    } else { focus.r = Q.shadowR; focus.x = c.x + fx * focus.r * 0.55; focus.z = c.z + fz * focus.r * 0.55; }
+      const d = t ? Math.hypot(t.x - c.x, t.z - c.z) : groundAhead(c, fx, fz);
+      /* Nothing under the reticle AND no ground along it means the binoculars are on sky, over a
+         ridge, or past SIGHT_FAR, and there is no near point that deserves a tight map. The old
+         code committed to one anyway -- the floor above meant a level or upward look placed a
+         19 m map a flat 111 m ahead of a camera that was looking at nothing of the kind. Go wide
+         instead, which is where any shadow visible from here actually is. */
+      if (d > 0) {
+        focus.r = U.clamp(d * Math.tan(c.fov / 2) * 2.6 + 9, 14, Q.shadowR);
+        focus.x = t ? t.x : c.x + fx * d; focus.z = t ? t.z : c.z + fz * d;
+      } else focusWide(c, fx, fz);
+    } else focusWide(c, fx, fz);
     focus.y = W.heightAt(focus.x, focus.z);
     return focus;
   }
+  DBG.groundAhead = groundAhead;
   /** the sun's view of the scene, for shadows */
   function shadowPass(v) {
     const f = shadowFocus(v);
@@ -22830,9 +23601,37 @@ void main(){
          mp4:     'kingfisher.mp4',                  // relative to CIN.BASE
          poster:  'kingfisher.jpg' }                 // relative to CIN.BASE; optional but wanted
 
+     or, instead of mp4/poster, a film that lives on YouTube:
+
+       { id: 'rhino-move', title: 'Moving a Rhino', minutes: 6, youtube: 'dQw4w9WgXcQ' }
+
+     TWO KINDS, AND THE DIFFERENCE IS NOT A PREFERENCE. A film carried in media/films plays
+     wherever the game does, including from a folder someone was emailed. A YouTube film plays
+     ONLY when the game is served from a web address: measured in a real browser, the same embed
+     on the same video reported a duration of 635 s over http and failed with the player's error
+     153 from file://, which is YouTube refusing a page that can send it no referrer. So the two
+     are for different jobs -- carry the few films that must always be there, and list the rest
+     from the channel -- and `CIN.online()` below is what decides which the player can be shown.
+
      Add them here, or drop a films.json next to the MP4s (see CIN.load) to add titles to a build
      that has already shipped. */
   CIN.FILMS = [];
+
+  /** Whether this copy of the game is being SERVED, rather than opened off a disk. Two things
+   *  turn on it and they used to be unrelated: fetching films.json (which file:// cannot do at
+   *  all), and playing a YouTube film (which YouTube refuses without a referrer). One predicate
+   *  for both, so they can never drift apart and disagree about what this copy can do. */
+  CIN.online = () => /^https?:$/.test(location.protocol);
+
+  /* The privacy-preserving host, which serves the same player without setting cookies until
+     something is played, and the one the measurements above were taken on. `rel=0` does NOT mean
+     "no related videos" -- it has meant "related videos from the same channel where possible"
+     since 2018 -- so it narrows the end screen rather than removing it. */
+  CIN.EMBED = 'https://www.youtube-nocookie.com/embed/';
+  CIN.embedUrl = (f) => CIN.EMBED + encodeURIComponent(f.youtube) + '?rel=0&playsinline=1';
+  CIN.watchUrl = (f) => 'https://www.youtube.com/watch?v=' + encodeURIComponent(f.youtube);
+  /** a film this copy of the game can actually put on the screen */
+  CIN.playable = (f) => !!f && (f.mp4 ? true : !!f.youtube && CIN.online());
 
   /** Films added after the build, for a copy of the game already on a server: media/films/films.json
    *  holding the same records. It is OPTIONAL and its absence is not an error — a game opened from
@@ -22844,7 +23643,7 @@ void main(){
        catch of ours can swallow. Every suite in this repo opens the game from disk and several
        assert that the console is clean, so an unconditional attempt would print an error on every
        run of the game forever. Ask only where an answer is possible. */
-    if (!/^https?:$/.test(location.protocol)) return;
+    if (!CIN.online()) return;
     CIN.loading = true;
     let r;
     try { r = fetch(CIN.BASE + 'films.json', { cache: 'no-cache' }); } catch (e) { return; }
@@ -22852,7 +23651,7 @@ void main(){
     r.then((res) => (res && res.ok ? res.json() : null))
       .then((list) => {
         if (!Array.isArray(list) || !list.length) return;
-        CIN.FILMS = list.filter((f) => f && f.id && f.title && f.mp4);
+        CIN.FILMS = list.filter((f) => f && f.id && f.title && (f.mp4 || f.youtube));
         if (GM.overlay === 'cinema') CIN.render(document.getElementById('sheet-body'));
       })
       .catch(() => { /* no films.json, or not served over http. The built-in list stands. */ });
@@ -22950,12 +23749,18 @@ void main(){
     }
 
     h += '<p>Tonight’s programme:</p>';
+    /* A title this copy cannot play is LISTED and labelled, not hidden. Hiding it would make the
+       programme quietly different depending on how the game was opened, and the player would have
+       no way to know a film existed at all; this way the screen is the same everywhere and only
+       the one line differs. Clicking it still does something useful -- see renderPlaying. */
     for (const f of films) {
       const watched = !!CIN.watched[f.id];
+      const off = !CIN.playable(f);
       h += '<button type="button" class="rowbtn" data-cin="play:' + esc(f.id) + '">'
         + '<b>' + esc(f.title) + '</b>'
         + '<span class="q">' + (f.minutes ? esc(f.minutes) + ' min · ' : '') + esc(f.blurb || '')
-        + (watched ? ' · seen' : '') + '</span></button>';
+        + (watched ? ' · seen' : '')
+        + (off ? ' · needs the game online' : '') + '</span></button>';
     }
     h += '<p class="drone-keys">The gates do not close any sooner for sitting down. Watch as long as you like.</p>'
       + '<div class="row"><button type="button" class="btn" data-cin="close">Back to the drive</button></div>';
@@ -22963,8 +23768,12 @@ void main(){
     wireBody(body);
   };
 
+  const backRow = '<div class="row"><button type="button" class="btn primary" data-cin="back" data-autofocus>Back to the programme</button>'
+    + '<button type="button" class="btn" data-cin="close">Back to the drive</button></div>';
+
   function renderPlaying(body) {
     const f = CIN.playing;
+    if (f.youtube) return renderYouTube(body, f);
     const src = CIN.BASE + f.mp4, poster = f.poster ? CIN.BASE + f.poster : '';
     body.innerHTML = '<figure class="wf-fig">'
       + '<video class="wf-v" controls playsinline preload="metadata"' + (poster ? ' poster="' + esc(poster) + '"' : '') + '>'
@@ -22972,10 +23781,43 @@ void main(){
       + '<figcaption>' + esc(f.title) + (f.minutes ? ' · ' + esc(f.minutes) + ' min' : '')
       + ' · real footage, Wildlife Protection Solutions</figcaption></figure>'
       + (f.blurb ? '<p>' + esc(f.blurb) + '</p>' : '')
-      + '<div class="row"><button type="button" class="btn primary" data-cin="back" data-autofocus>Back to the programme</button>'
-      + '<button type="button" class="btn" data-cin="close">Back to the drive</button></div>';
+      + backRow;
     const v = body.querySelector('video');
     if (v) { try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { /* autoplay refused: the controls are there */ }); } catch (e) { /* ditto */ } }
+    wireBody(body);
+  }
+
+  /* A film that lives on the channel. Served, this is the player; opened off a disk it is a
+     sentence and a link, because the alternative is a grey rectangle that says "An error occurred"
+     in YouTube's words and leaves the player thinking the game is broken. The link still works
+     from file:// -- it is the browser opening a page, not the page embedding one -- so even the
+     offline copy can get you to the film, just not inside the game. */
+  function renderYouTube(body, f) {
+    if (!CIN.online()) {
+      body.innerHTML = '<p><strong>' + esc(f.title) + '</strong> is on the reserve’s channel, and a '
+        + 'film from the channel will only play when the game itself is on a web address. This copy was '
+        + 'opened straight from a folder, so there is nowhere for it to play.</p>'
+        + (f.blurb ? '<p>' + esc(f.blurb) + '</p>' : '')
+        + '<p><a href="' + esc(CIN.watchUrl(f)) + '" target="_blank" rel="noopener noreferrer">Open it on YouTube instead</a> — '
+        + 'that leaves the game where it is.</p>'
+        + backRow;
+      wireBody(body);
+      return;
+    }
+    /* The box is sized here rather than with .wf-v, which is written for a <video>: a video
+       carries its own aspect ratio and an iframe does not, so the shared class would have put the
+       player in a 100%-wide box of whatever height and let YouTube letterbox itself inside it.
+       Width is capped by the 40vh the rest of the sheet uses, so the ratio is never the thing
+       that gives. Inline because this file is meant to be deletable on its own. */
+    body.innerHTML = '<figure class="wf-fig">'
+      + '<div style="width:min(100%,calc(40vh * 16 / 9));aspect-ratio:16/9;margin:0 auto;background:#000;border-radius:3px;overflow:hidden">'
+      + '<iframe style="display:block;width:100%;height:100%;border:0" src="' + esc(CIN.embedUrl(f)) + '" title="' + esc(f.title) + '"'
+      + ' allowfullscreen'
+      + ' allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"></iframe></div>'
+      + '<figcaption>' + esc(f.title) + (f.minutes ? ' · ' + esc(f.minutes) + ' min' : '')
+      + ' · real footage, Wildlife Protection Solutions</figcaption></figure>'
+      + (f.blurb ? '<p>' + esc(f.blurb) + '</p>' : '')
+      + backRow;
     wireBody(body);
   }
 
@@ -23000,10 +23842,18 @@ void main(){
   }
 
   /** Stop the video before the element goes away. A <video> left playing while its node is
-   *  discarded keeps its audio going behind the drive, which is the kind of bug you only hear. */
+   *  discarded keeps its audio going behind the drive, which is the kind of bug you only hear.
+   *
+   *  A YouTube iframe is the same bug and worse: there is no pause() to call on it, it is another
+   *  origin so nothing here can reach inside it, and it does not stop just because its node was
+   *  dropped. Blanking the src tears the player down, which is the one lever a page has over a
+   *  cross-origin frame. Both are done unconditionally -- whichever is not there is simply null,
+   *  and that is cheaper than remembering which kind was playing. */
   function stop() {
     const v = document.querySelector('#sheet-body video');
     if (v) { try { v.pause(); } catch (e) { /* already gone */ } }
+    const f = document.querySelector('#sheet-body iframe');
+    if (f) { try { f.setAttribute('src', 'about:blank'); f.remove(); } catch (e) { /* already gone */ } }
     CIN.playing = null;
   }
   CIN.stop = stop;
@@ -23435,6 +24285,906 @@ void main(){
       } else if (e.target.id === 'rc-yes') { RC.clear(); RC.render(body); LD.ui.toast('Your record has been cleared.', 'info', 4); }
       else if (e.target.id === 'rc-no') document.getElementById('rec-confirm').innerHTML = '';
     });
+  };
+})();
+/* ==== src/97-warden.js — the Warden sandbox: a digital twin of the reserve, for Dave ==== */
+'use strict';
+/*
+ * WHAT THIS IS
+ * A top-down twin of whichever reserve is picked on the title screen. You place sensors on it,
+ * run a night of SIMULATED intruders through it, and see what each layout would have caught,
+ * what Warden's rules would have done about it, and whether anyone got there in time.
+ * It is the shape of Dave's idea from the 9 Dec meeting, made clickable:
+ *   baseline ecosystem -> add cameras and rad boxes -> simulate intrusions -> rewind and look
+ *   -> compare layouts -> search for a better one.
+ *
+ * WHAT IT IS NOT
+ * Nothing here is WPS data. The intruders are invented, every sensor figure is an illustrative
+ * default written down in SPEC below, and the "suggest" button is a plain greedy search, not AI.
+ * The screen says so, permanently, because a twin that looks authoritative is a claim.
+ *
+ * WHY IT IS ONE FILE, AND 2D
+ * Everything lives here (like 92-heli.js) so it touches no other module. It reads the world
+ * through W's public lookups (habAt, thicketAt, heightAt, waterDepthAt, roadDistAt, edges) and
+ * never draws into the 3D scene, so it cannot disturb a drive. It only opens from the title.
+ *
+ * DETERMINISM — the property the comparison depends on
+ * A night is a seed. The same seed gives the same intruders, routes and timings whatever the
+ * layout, and each sensor's dice are hashed from (night, sensor id, intruder, tick), so adding a
+ * camera never changes what an existing one sees. That is what makes "A caught 3, B caught 5" a
+ * statement about the layouts and not about luck.
+ */
+(function () {
+  const LD = window.LD, U = LD.U, W = LD.world, GM = LD.game;
+  const $ = (id) => document.getElementById(id);
+  const WD = LD.warden = { open: false };
+
+  /* ---------------- constants ---------------- */
+  const NIGHT = 12 * 3600;                 // sim t=0 is 18:00, t=NIGHT is 06:00
+  const DT = 2;                            // detection tick, seconds
+  const MORNING = NIGHT;                   // when unlinked camera cards are read
+  const GATES_CLOSE = 3600;                // 19:00
+  const DEEP0 = 5 * 3600, DEEP1 = 10 * 3600; // 23:00 - 04:00
+  const FENCE_IN = 60;                     // the fence line, metres inside the map edge
+  const LINK_RANGE = 1500;                 // radio hop, rad box <-> rad box / lodge / camera
+
+  /** Every sensor figure in one place, so nobody has to dig for what was assumed. All
+   *  ILLUSTRATIVE: chosen to be plausible for the kit class, not measured on any WPS device. */
+  const SPEC = {
+    cam: { name: 'AI camera trap', short: 'Camera', range: 30, vrange: 30, fov: 50, pPerson: 0.17, pVehicle: 0.6,
+      classify: true, needsLink: true, thicketCut: 0.6,
+      blurb: 'Sees about 30 m in a 50° cone, day or night (IR). On-board AI says person, vehicle or animal, so animals never raise an alarm. Needs a radio path to the lodge, or its pictures wait on the SD card until morning.' },
+    rad: { name: 'Rad box', short: 'Rad box', range: 60, vrange: 120, fov: 360, pPerson: 0.12, pVehicle: 0.5,
+      classify: false, needsLink: false, relay: true, thicketCut: 0,
+      blurb: 'Sandbox assumption: a radio-linked ground sensor. Feels movement all round it (60 m for people, 120 m for vehicles) but cannot tell a person from an animal, so it reports “motion”, and animals set it off. Doubles as a radio relay: it links cameras within 1.5 km.' },
+    mast: { name: 'Thermal mast', short: 'Mast', range: 450, vrange: 900, fov: 100, pPerson: 0.08, pVehicle: 0.4,
+      classify: true, needsLink: false, los: true, thicketCut: 0.7,
+      blurb: 'A long-range thermal camera on a 12 m mast with its own backhaul. Sees 450 m (vehicles 900 m) in a 100° arc, but only where the ground and the trees let it — hills and thicket block it.' },
+  };
+  const RESP = {
+    apu: { name: 'APU', long: 'the anti-poaching unit', speed: 5, mobilise: 180 },
+    gate: { name: 'Gate team', long: 'the gate team', speed: 4, mobilise: 60, area: 800 },
+    control: { name: 'Control room', long: 'the control room (log only)', speed: 0 },
+  };
+  const ATOMS = {
+    what: { people: 'people on foot', vehicle: 'a vehicle', motion: 'any movement' },
+    where: { anywhere: 'anywhere', gate: 'near a gate', lodge: 'near the lodge', water: 'near water', fence: 'along the fence' },
+    when: { any: 'at any hour', aftergates: 'after the gates close', deep: 'between 23:00 and 04:00' },
+    tell: { apu: 'tell the APU', gate: 'tell the gate team', control: 'tell the control room' },
+  };
+  const DEFAULT_RULES = () => [
+    { id: 1, on: true, what: 'people', where: 'anywhere', when: 'any', tell: 'apu' },
+    { id: 2, on: true, what: 'vehicle', where: 'gate', when: 'aftergates', tell: 'gate' },
+    { id: 3, on: true, what: 'motion', where: 'fence', when: 'any', tell: 'control' },
+  ];
+
+  /* ---------------- small helpers ---------------- */
+  const clock = (t) => { const m = Math.floor(((t / 60) + 18 * 60) % (24 * 60)); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  /** integer hash -> [0,1). Used for the per-sensor dice so a new sensor never re-rolls an old one. */
+  function h01(a, b, c, d) {
+    let h = (a * 374761393 + b * 668265263 + c * 2246822519 + d * 3266489917) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177); h = (h ^ (h >>> 16)) >>> 0;
+    return h / 4294967296;
+  }
+  const fenceDist = (x, z) => { const b = W.HALF - FENCE_IN; return Math.min(b - Math.abs(x), b - Math.abs(z)); };
+
+  /* ---------------- per-reserve geography the sandbox needs ---------------- */
+  let GEO = null;   // rebuilt when the reserve changes
+  function geo() {
+    if (GEO && GEO.id === W.MAP.id) return GEO;
+    const M = W.MAP;
+    const camp = M.nodes.camp;
+    // GATES. The map data has no gates, so the sandbox names the two road junctions nearest the
+    // fence, kept apart so they are not the same corner. Labelled as sandbox gates on screen.
+    const cands = Object.keys(M.nodes).filter((k) => k !== 'camp').map((k) => ({ id: k, n: M.nodes[k], fd: fenceDist(M.nodes[k].x, M.nodes[k].z) })).sort((a, b) => a.fd - b.fd);
+    const gates = [];
+    for (const c of cands) { if (gates.every((g) => U.dist(g.x, g.z, c.n.x, c.n.z) > 900)) gates.push({ node: c.id, x: c.n.x, z: c.n.z, name: 'Gate ' + 'AB'[gates.length] + ' (' + c.n.name + ')' }); if (gates.length === 2) break; }
+    // road graph over the map's own junctions, for vehicles
+    const adj = {};
+    for (const e of W.edges) {
+      const len = Math.abs(e.s1 - e.s0);
+      (adj[e.a] = adj[e.a] || []).push({ to: e.b, e, fwd: true, len });
+      (adj[e.b] = adj[e.b] || []).push({ to: e.a, e, fwd: false, len });
+    }
+    // high ground, where a mast would go
+    let hi = { x: camp.x, z: camp.z, h: -1e9 };
+    for (let z = -W.HALF + 200; z <= W.HALF - 200; z += 40) for (let x = -W.HALF + 200; x <= W.HALF - 200; x += 40) {
+      if (W.waterDepthAt(x, z) > 0) continue;
+      const hh = W.heightAt(x, z); if (hh > hi.h) hi = { x, z, h: hh };
+    }
+    // the foot-travel cost grid (20 m cells): poachers keep to cover, avoid roads and the lodge,
+    // and cannot wade deep water
+    const C = 20, N = Math.ceil(W.SIZE / C), cost = new Float32Array(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = -W.HALF + (i + 0.5) * C, z = -W.HALF + (j + 0.5) * C, k = j * N + i;
+      if (fenceDist(x, z) < -5 || W.waterDepthAt(x, z) > 0.25) { cost[k] = Infinity; continue; }
+      const th = U.clamp(W.thicketAt(x, z), 0, 1);
+      let c = 1.5 - 0.8 * th;
+      if (W.roadDistAt(x, z) < 14) c += 2.5;
+      if (U.dist(x, z, camp.x, camp.z) < 350) c += 6;
+      cost[k] = c;
+    }
+    const waters = (M.waterholes || []).map((w) => ({ x: w.x, z: w.z, r: w.r, name: w.name }));
+    GEO = { id: M.id, camp, gates, adj, hi, grid: { C, N, cost }, waters, base: null };
+    return GEO;
+  }
+
+  /* ---------------- the base map image (higher resolution than the drive map) ---------------- */
+  const MAPCOL = { 0: [199, 211, 164], 1: [233, 222, 166], 2: [150, 188, 138], 3: [217, 198, 160], 4: [186, 180, 168] };
+  const BASE_PX = 1120;
+  function baseImage() {
+    const g = geo();
+    if (g.base) return g.base;
+    const c = document.createElement('canvas'); c.width = c.height = BASE_PX;
+    const x = c.getContext('2d'), img = x.createImageData(BASE_PX, BASE_PX);
+    const sc = W.SIZE / BASE_PX;
+    for (let j = 0; j < BASE_PX; j++) for (let i = 0; i < BASE_PX; i++) {
+      const wx = -W.HALF + (i + 0.5) * sc, wz = -W.HALF + (j + 0.5) * sc;
+      const col = MAPCOL[W.habAt(wx, wz)] || MAPCOL[1];
+      const th = U.clamp(W.thicketAt(wx, wz), 0, 1);
+      let r = col[0] - 55 * th, gg = col[1] - 40 * th, b = col[2] - 50 * th;
+      const hgt = W.heightAt(wx, wz), hx = W.heightAt(wx + 6, wz) - hgt, hz = W.heightAt(wx, wz + 6) - hgt;
+      const shade = U.clamp(1 - (hx + hz) * 0.09, 0.78, 1.18); r *= shade; gg *= shade; b *= shade;
+      if (W.waterDepthAt(wx, wz) > 0.02) { r = 96; gg = 158; b = 196; }
+      const k = (j * BASE_PX + i) * 4; img.data[k] = r; img.data[k + 1] = gg; img.data[k + 2] = b; img.data[k + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    const px = (v) => (v + W.HALF) / sc;
+    x.lineJoin = 'round'; x.lineCap = 'round';
+    for (const pass of [0, 1]) for (const road of W.roads) {
+      x.beginPath(); road.pts.forEach((p, i) => (i ? x.lineTo(px(p.x), px(p.z)) : x.moveTo(px(p.x), px(p.z))));
+      x.strokeStyle = pass ? (road.type === 'tar' ? '#f3efe0' : '#d9a868') : '#2a2a26'; x.lineWidth = pass ? 2.4 : 4.2; x.stroke();
+    }
+    g.base = c;
+    return c;
+  }
+
+  /* ---------------- intruders: generated from a seed, independent of the layout ---------------- */
+  function astar(g, sx, sz, tx, tz, noiseSeed) {
+    const { C, N, cost } = g.grid;
+    const ci = (v) => U.clamp(Math.floor((v + W.HALF) / C), 0, N - 1);
+    const s = ci(sz) * N + ci(sx), t = ci(tz) * N + ci(tx);
+    // a smooth noise field per intruder, so two parties from the same corner do not share a path
+    const nz = (k) => { const i = k % N, j = (k / N) | 0, I = (i / 8) | 0, J = (j / 8) | 0, fi = (i % 8) / 8, fj = (j % 8) / 8;
+      const a = h01(I, J, noiseSeed, 1), b = h01(I + 1, J, noiseSeed, 1), c = h01(I, J + 1, noiseSeed, 1), d = h01(I + 1, J + 1, noiseSeed, 1);
+      return (a * (1 - fi) + b * fi) * (1 - fj) + (c * (1 - fi) + d * fi) * fj; };
+    const gS = new Float32Array(N * N).fill(Infinity), from = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N);
+    const heap = []; const push = (k, f) => { heap.push([f, k]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    const tI = t % N, tJ = (t / N) | 0, H = (k) => Math.hypot(k % N - tI, ((k / N) | 0) - tJ) * 0.7;
+    gS[s] = 0; push(s, H(s));
+    const D = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+    while (heap.length) {
+      const k = pop()[1]; if (done[k]) continue; done[k] = 1; if (k === t) break;
+      const i = k % N, j = (k / N) | 0;
+      for (const d of D) {
+        const ii = i + d[0], jj = j + d[1]; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue;
+        const kk = jj * N + ii; if (done[kk] || cost[kk] === Infinity) continue;
+        const ng = gS[k] + d[2] * cost[kk] * (0.7 + 0.9 * nz(kk));
+        if (ng < gS[kk]) { gS[kk] = ng; from[kk] = k; push(kk, ng + H(kk)); }
+      }
+    }
+    if (from[t] < 0 && s !== t) return null;
+    const out = []; for (let k = t; k >= 0; k = from[k]) { out.push({ x: -W.HALF + (k % N + 0.5) * C, z: -W.HALF + (((k / N) | 0) + 0.5) * C }); if (k === s) break; }
+    return out.reverse();
+  }
+  function roadRoute(g, a, b) {
+    const dist = { [a]: 0 }, prev = {}, seen = new Set();
+    for (;;) {
+      let u = null, best = Infinity; for (const k in dist) if (!seen.has(k) && dist[k] < best) { best = dist[k]; u = k; }
+      if (u === null || u === b) break; seen.add(u);
+      for (const ed of (g.adj[u] || [])) { const nd = best + ed.len; if (nd < (dist[ed.to] ?? Infinity)) { dist[ed.to] = nd; prev[ed.to] = { from: u, ed }; } }
+    }
+    if (a !== b && !prev[b]) return null;
+    const legs = []; for (let k = b; k !== a; k = prev[k].from) legs.unshift(prev[k].ed);
+    const pts = [];
+    for (const ed of legs) {
+      const P = ed.e.road.pts, i0 = ed.fwd ? ed.e.i0 : ed.e.i1, i1 = ed.fwd ? ed.e.i1 : ed.e.i0, st = i1 >= i0 ? 1 : -1;
+      for (let i = i0; i !== i1 + st; i += st) pts.push({ x: P[i].x, z: P[i].z });
+    }
+    return pts;
+  }
+  /** stamp times on a path walked at `speed`, starting at t0; returns the end time */
+  function timed(path, speed, t0, into) { let t = t0; for (let i = 0; i < path.length; i++) { if (i) t += U.dist(path[i - 1].x, path[i - 1].z, path[i].x, path[i].z) / speed; into.push({ x: path[i].x, z: path[i].z, t }); } return t; }
+  function fencePoint(rng) {
+    const b = W.HALF - FENCE_IN - 10;
+    for (let k = 0; k < 40; k++) {
+      const side = rng.int(0, 3), u = rng.range(-b * 0.9, b * 0.9);
+      const p = side === 0 ? { x: u, z: -b } : side === 1 ? { x: b, z: u } : side === 2 ? { x: u, z: b } : { x: -b, z: u };
+      if (W.waterDepthAt(p.x, p.z) <= 0.1) return p;
+    }
+    return { x: 0, z: -b };
+  }
+  const NIGHTS = {};   // cache: mapId/seed -> intruders (a night never depends on the layout)
+  function nightOf(seed) {
+    const g = geo(), key = g.id + '/' + seed;
+    if (NIGHTS[key]) return NIGHTS[key];
+    const rng = U.rng(seed * 7919 + 13);
+    const list = [];
+    const foot = rng.int(1, 3);
+    for (let n = 0; n < foot; n++) {
+      const entry = fencePoint(rng), exit = rng.chance(0.5) ? entry : fencePoint(rng);
+      const tgt = g.waters.length ? rng.pick(g.waters) : { x: 0, z: 0, r: 30 };
+      const ang = rng.range(0, U.TAU), tx = tgt.x + Math.sin(ang) * (tgt.r + 50), tz = tgt.z + Math.cos(ang) * (tgt.r + 50);
+      const p1 = astar(g, entry.x, entry.z, tx, tz, seed * 31 + n), p2 = astar(g, tx, tz, exit.x, exit.z, seed * 31 + n + 17);
+      if (!p1 || !p2) continue;
+      const pts = [], t0 = rng.range(1800, 6.5 * 3600), speed = rng.range(0.9, 1.3);
+      let t = timed(p1, speed, t0, pts);
+      t += rng.range(20, 50) * 60; pts.push({ x: tx, z: tz, t });            // they stop at the water
+      timed(p2.slice(1), speed, t, pts);
+      list.push({ id: list.length + 1, kind: 'people', size: rng.int(2, 4), pts, label: rng.int(2, 4) + ' people on foot', target: tgt.name });
+    }
+    if (g.gates.length && rng.chance(0.6)) {
+      const gate = rng.pick(g.gates);
+      const far = Object.keys(g.adj).filter((k) => { const n = W.MAP.nodes[k]; return n && U.dist(n.x, n.z, gate.x, gate.z) > 700; });
+      const dest = far.length ? rng.pick(far) : null;
+      const out = dest && roadRoute(g, gate.node, dest);
+      if (out && out.length > 2) {
+        const pts = [], speed = rng.range(6, 9);
+        // a vehicle starts OUTSIDE the gate, on the fence line, and drives in
+        const fx = gate.x + Math.sign(gate.x || 1) * Math.max(0, fenceDist(gate.x, gate.z)) * (Math.abs(gate.x) > Math.abs(gate.z) ? 1 : 0);
+        const fz = gate.z + Math.sign(gate.z || 1) * Math.max(0, fenceDist(gate.x, gate.z)) * (Math.abs(gate.z) >= Math.abs(gate.x) ? 1 : 0);
+        let t = timed([{ x: fx, z: fz }, ...out], speed, rng.range(2 * 3600, 8 * 3600), pts);
+        t += rng.range(8, 20) * 60; const last = out[out.length - 1]; pts.push({ x: last.x, z: last.z, t });
+        timed([...out].reverse().slice(1).concat([{ x: fx, z: fz }]), speed, t, pts);
+        list.push({ id: list.length + 1, kind: 'vehicle', size: 1, pts, label: 'a vehicle, lights off', target: W.MAP.nodes[dest].name, gate: gate.name });
+      }
+    }
+    for (const it of list) { it.t0 = it.pts[0].t; it.t1 = it.pts[it.pts.length - 1].t; }
+    return (NIGHTS[key] = list);
+  }
+  function posAt(it, t) {
+    const P = it.pts; if (t < it.t0 || t > it.t1) return null;
+    let lo = 0, hi = P.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].t <= t) lo = m; else hi = m; }
+    const a = P[lo], b = P[hi], f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0;
+    return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
+  }
+
+  /* ---------------- links: who can tell the lodge, and through what ---------------- */
+  function links(layout) {
+    const g = geo(), out = {};
+    const relays = layout.filter((s) => s.type === 'rad');
+    // the lodge's own base station is the root; rad boxes mesh outward from it
+    const linked = new Map(); const queue = [{ x: g.camp.x, z: g.camp.z, id: 'lodge' }];
+    while (queue.length) {
+      const q = queue.shift();
+      for (const r of relays) if (!linked.has(r.id) && U.dist(q.x, q.z, r.x, r.z) <= LINK_RANGE) { linked.set(r.id, q.id); queue.push(r); }
+    }
+    for (const s of layout) {
+      if (s.type === 'mast') { out[s.id] = { ok: true, via: 'own backhaul' }; continue; }
+      if (s.type === 'rad') { out[s.id] = linked.has(s.id) ? { ok: true, via: linked.get(s.id) } : { ok: false }; continue; }
+      let via = U.dist(s.x, s.z, g.camp.x, g.camp.z) <= LINK_RANGE ? 'lodge' : null, bd = 1e9;
+      if (!via) for (const r of relays) { const d = U.dist(s.x, s.z, r.x, r.z); if (linked.has(r.id) && d <= LINK_RANGE && d < bd) { bd = d; via = r.id; } }
+      out[s.id] = via ? { ok: true, via } : { ok: false };
+    }
+    return out;
+  }
+
+  /* ---------------- line of sight for the mast ---------------- */
+  function losFactor(s, x, z) {
+    const h0 = W.heightAt(s.x, s.z) + 12, d = U.dist(s.x, s.z, x, z), h1 = W.heightAt(x, z) + 1.5;
+    let f = 1;
+    for (let k = 30; k < d - 10; k += 30) {
+      const u = k / d, px = s.x + (x - s.x) * u, pz = s.z + (z - s.z) * u;
+      if (W.heightAt(px, pz) + 1 > h0 + (h1 - h0) * u) return 0;
+      if (k > 60) f *= 1 - 0.18 * U.clamp(W.thicketAt(px, pz) - 0.35, 0, 1);
+    }
+    return f;
+  }
+
+  /* ---------------- the night itself ---------------- */
+  function inCover(spec, s, x, z, kind) {
+    const d = U.dist(s.x, s.z, x, z), R = kind === 'vehicle' ? spec.vrange : spec.range;
+    if (d > R) return 0;
+    if (spec.fov < 360 && Math.abs(U.wrapPi(U.headingTo(x - s.x, z - s.z) - (s.h || 0))) > spec.fov * U.DEG / 2) return 0;
+    let p = kind === 'vehicle' ? spec.pVehicle : spec.pPerson;
+    if (spec.thicketCut) p *= 1 - spec.thicketCut * U.clamp(W.thicketAt(x, z), 0, 1);
+    if (spec.los) p *= losFactor(s, x, z);
+    return p;
+  }
+  function whereOf(x, z) {
+    const g = geo(), w = { anywhere: true };
+    w.gate = g.gates.some((gt) => U.dist(x, z, gt.x, gt.z) < 400);
+    w.lodge = U.dist(x, z, g.camp.x, g.camp.z) < 500;
+    w.water = W.waterDistAt(x, z) < 150;
+    w.fence = fenceDist(x, z) < 200;
+    return w;
+  }
+  function whenOk(rule, t) { return rule.when === 'any' || (rule.when === 'aftergates' && t >= GATES_CLOSE) || (rule.when === 'deep' && t >= DEEP0 && t <= DEEP1); }
+  function whatOk(rule, kind) { return rule.what === 'motion' || rule.what === kind; }
+
+  /** time a responding team reaches the intruder, or null if it never does before they leave */
+  function intercept(base, speed, tAlert, mobilise, it) {
+    if (!it) return null;
+    const go = tAlert + mobilise;
+    for (let t = Math.max(go, it.t0); t <= it.t1; t += 15) {
+      const p = posAt(it, t); if (!p) continue;
+      if (U.dist(base.x, base.z, p.x, p.z) <= speed * (t - go) + 40) return { t, x: p.x, z: p.z };
+    }
+    return null;
+  }
+
+  /** Run one night against one layout and one rule set. Pure: same inputs, same answer. */
+  function simulate(layout, rules, seed, opts) {
+    opts = opts || {};
+    const g = geo(), night = nightOf(seed), lk = links(layout);
+    const dets = [];
+    for (const it of night) {
+      const last = {};
+      for (let t = Math.ceil(it.t0 / DT) * DT; t <= it.t1; t += DT) {
+        const p = posAt(it, t); if (!p) continue;
+        for (const s of layout) {
+          const spec = SPEC[s.type], p1 = inCover(spec, s, p.x, p.z, it.kind);
+          if (p1 <= 0) continue;
+          if (last[s.id] !== undefined && t - last[s.id] < 300) continue;     // one report per pass
+          if (h01(seed, s.id, it.id, t / DT) >= p1) continue;
+          last[s.id] = t;
+          const ok = lk[s.id] && lk[s.id].ok;
+          dets.push({ t, rt: ok ? t : MORNING, late: !ok, s: s.id, type: s.type, intr: it.id, kind: spec.classify ? it.kind : 'motion', x: p.x, z: p.z });
+        }
+      }
+    }
+    // false alarms: a rad box cannot tell a kudu from a poacher, and kudu walk at night
+    if (!opts.noFalse) for (const s of layout) {
+      if (s.type !== 'rad') continue;
+      const lam = 0.8 + 2.6 * Math.exp(-W.waterDistAt(s.x, s.z) / 220);
+      const n = Math.floor(lam + h01(seed, s.id, 999, 0) * 1.6);
+      for (let k = 0; k < n; k++) {
+        const t = Math.floor(h01(seed, s.id, 998, k) * NIGHT), ok = lk[s.id] && lk[s.id].ok;
+        dets.push({ t, rt: ok ? t : MORNING, late: !ok, s: s.id, type: 'rad', intr: null, kind: 'motion', x: s.x, z: s.z, animal: true });
+      }
+    }
+    dets.sort((a, b) => a.rt - b.rt || a.t - b.t);
+    // Warden: every rule reads every report, one alert per rule per cause
+    const alerts = [], fired = new Set();
+    for (const d of dets) {
+      const w = whereOf(d.x, d.z);
+      for (const r of rules) {
+        if (!r.on || !whatOk(r, d.kind) || !w[r.where] || !whenOk(r, d.t)) continue;
+        const key = r.id + '/' + (d.intr ? 'i' + d.intr : 'a' + d.s + '/' + d.t);
+        if (fired.has(key)) continue; fired.add(key);
+        alerts.push({ rule: r.id, tell: r.tell, d, t: d.rt });
+      }
+    }
+    // responses
+    const byId = {}; for (const it of night) byId[it.id] = it;
+    for (const a of alerts) {
+      const R = RESP[a.tell];
+      if (a.tell === 'control' || a.t >= MORNING) { a.resp = null; continue; }
+      let base = { x: g.camp.x, z: g.camp.z, name: 'the lodge' };
+      if (a.tell === 'gate') {
+        let gt = null, bd = 1e9; for (const x of g.gates) { const dd = U.dist(x.x, x.z, a.d.x, a.d.z); if (dd < bd) { bd = dd; gt = x; } }
+        if (!gt || bd > R.area) { a.resp = { out: true }; continue; }
+        base = { x: gt.x, z: gt.z, name: gt.name };
+      }
+      const hit = a.d.intr ? intercept(base, R.speed, a.t, R.mobilise, byId[a.d.intr]) : null;
+      a.resp = { base, go: a.t + R.mobilise, hit, wasted: !a.d.intr };
+    }
+    // outcomes per intruder
+    const outcome = night.map((it) => {
+      const mine = dets.filter((d) => d.intr === it.id), al = alerts.filter((a) => a.d.intr === it.id);
+      const hits = al.filter((a) => a.resp && a.resp.hit).sort((a, b) => a.resp.hit.t - b.resp.hit.t);
+      let state = 'unseen';
+      if (hits.length) state = 'caught';
+      else if (al.some((a) => a.t < MORNING && a.tell !== 'control')) state = 'alerted';
+      else if (mine.some((d) => !d.late)) state = 'seen';
+      else if (mine.length) state = 'late';
+      return { it, state, firstSeen: mine.length ? Math.min(...mine.map((d) => d.t)) : null, firstAlert: al.length ? Math.min(...al.map((a) => a.t)) : null, hit: hits.length ? hits[0] : null, dets: mine.length };
+    });
+    const m = {
+      intruders: night.length,
+      caught: outcome.filter((o) => o.state === 'caught').length,
+      detected: outcome.filter((o) => o.state !== 'unseen').length,
+      inTime: outcome.filter((o) => o.state !== 'unseen' && o.state !== 'late').length,
+      late: outcome.filter((o) => o.state === 'late').length,
+      unseen: outcome.filter((o) => o.state === 'unseen').length,
+      falseCallouts: alerts.filter((a) => a.d.animal && a.tell !== 'control' && a.t < MORNING).length,
+      falseLogged: alerts.filter((a) => a.d.animal).length,
+      sensors: layout.length,
+    };
+    return { seed, night, dets, alerts, outcome, m, links: lk };
+  }
+  /** many nights, same seeds for every layout -- the fair comparison */
+  function batch(layout, rules, seeds) {
+    const sum = { intruders: 0, caught: 0, detected: 0, inTime: 0, late: 0, unseen: 0, falseCallouts: 0 };
+    for (const s of seeds) { const r = simulate(layout, rules, s); for (const k in sum) sum[k] += r.m[k]; }
+    return sum;
+  }
+
+  /* ---------------- default layouts, built from the reserve itself ---------------- */
+  let nextId = 1;
+  const mk = (type, x, z, h) => ({ id: nextId++, type, x: Math.round(x), z: Math.round(z), h: h || 0 });
+  function layoutObvious() {
+    const g = geo(), L = [];
+    for (const w of g.waters.slice(0, 5)) { const a = h01(w.x | 0, w.z | 0, 3, 3) * U.TAU, d = w.r + 22; const x = w.x + Math.sin(a) * d, z = w.z - Math.cos(a) * d; L.push(mk('cam', x, z, U.headingTo(w.x - x, w.z - z))); }
+    // a gate camera sits 22 m inside (inside its 30 m reach) the gate, beside the road, looking back at it -- off the
+    // gate marker so both stay readable on the map
+    for (const gt of g.gates) { const a = U.headingTo(-gt.x, -gt.z), x = gt.x + Math.sin(a) * 22 + Math.cos(a) * 6, z = gt.z - Math.cos(a) * 22 + Math.sin(a) * 6; L.push(mk('cam', x, z, U.headingTo(gt.x - x, gt.z - z))); }
+    return L;
+  }
+  function layoutLinked() {
+    const g = geo(), L = layoutObvious().map((s) => mk(s.type, s.x, s.z, s.h));
+    // walk a chain of rad boxes from the lodge to every camera that cannot reach it
+    for (let pass = 0; pass < 12; pass++) {
+      const lk = links(L), lost = L.find((s) => s.type === 'cam' && !lk[s.id].ok);
+      if (!lost) break;
+      let from = { x: g.camp.x, z: g.camp.z }, bd = U.dist(lost.x, lost.z, from.x, from.z);
+      for (const r of L) if (r.type === 'rad' && lk[r.id].ok) { const d = U.dist(lost.x, lost.z, r.x, r.z); if (d < bd) { bd = d; from = r; } }
+      const u = Math.min(1, (LINK_RANGE * 0.92) / bd);
+      L.push(mk('rad', from.x + (lost.x - from.x) * u, from.z + (lost.z - from.z) * u));
+    }
+    L.push(mk('mast', g.hi.x, g.hi.z, U.headingTo(-g.hi.x, -g.hi.z)));
+    return L;
+  }
+
+  /* ---------------- state ---------------- */
+  const S = {
+    slot: 'A', layouts: { A: [], B: [] }, names: { A: 'A — the obvious places', B: 'B — linked, plus a mast' }, rules: DEFAULT_RULES(),
+    seed: 1, tool: 'select', sel: null, t: 0, playing: false, result: null, tab: 'build',
+    view: { cx: 0, cz: 0, s: 1 }, compare: null, suggest: null,
+  };
+  const storeKey = () => 'warden-sandbox-' + W.MAP.id;
+  function save() { try { localStorage.setItem(storeKey(), JSON.stringify({ layouts: S.layouts, names: S.names, rules: S.rules, seed: S.seed, nextId })); } catch (e) { /* private mode */ } }
+  function load() {
+    let d = null; try { d = JSON.parse(localStorage.getItem(storeKey()) || 'null'); } catch (e) { d = null; }
+    if (d && d.layouts) { S.layouts = d.layouts; S.names = d.names || S.names; S.rules = d.rules || DEFAULT_RULES(); S.seed = d.seed || 1; nextId = Math.max(d.nextId || 1, ...[...d.layouts.A, ...d.layouts.B].map((s) => s.id + 1), 1); }
+    else { nextId = 1; S.layouts = { A: layoutObvious(), B: layoutLinked() }; S.rules = DEFAULT_RULES(); S.seed = 1; }
+  }
+  const L = () => S.layouts[S.slot];
+
+  /* ---------------- DOM ---------------- */
+  const CSS = `
+#warden{position:fixed;inset:0;z-index:60;background:var(--paper);color:var(--ink);display:grid;grid-template-columns:1fr minmax(320px,400px);grid-template-rows:auto 1fr auto;font-family:var(--body)}
+#warden[hidden]{display:none}
+#warden .wd-top{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.55rem .9rem;background:var(--sign);color:var(--sign-ink)}
+#warden .wd-top h2{font-family:var(--display);font-size:1.45rem;letter-spacing:.05em;text-transform:uppercase;margin:0 .6rem 0 0}
+#warden .wd-top .sim{background:#b0271f;color:#fff;font:700 .78rem var(--display);letter-spacing:.08em;padding:.2rem .5rem;border-radius:2px;text-transform:uppercase}
+#warden .wd-top .sp{flex:1}
+#warden .wd-top .btn{color:var(--sign-ink);border-color:var(--sign-line);min-height:2.2rem;padding:.3rem .7rem;font-size:.95rem}
+#warden .wd-top .btn.on{background:var(--sign-ink);color:var(--sign)}
+#warden .wd-map{position:relative;overflow:hidden;background:#cfd6c0;touch-action:none}
+#warden canvas#wd-c{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#warden .wd-zoom{position:absolute;right:.6rem;top:.6rem;display:flex;flex-direction:column;gap:.3rem}
+#warden .wd-zoom .btn{background:var(--paper);min-height:2.2rem;padding:.2rem .6rem}
+#warden .wd-note{position:absolute;left:.6rem;bottom:.5rem;right:.6rem;font-size:.78rem;color:#1b2219;background:rgba(244,241,227,.88);padding:.25rem .5rem;border-radius:3px;pointer-events:none}
+#warden .wd-side{grid-row:2/4;grid-column:2;border-left:1.5px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#warden .wd-tabs{display:flex;border-bottom:1.5px solid var(--line)}
+#warden .wd-tabs button{flex:1;border:0;background:transparent;color:var(--ink-2);font:600 1rem var(--display);letter-spacing:.06em;text-transform:uppercase;padding:.65rem .2rem;cursor:pointer;border-bottom:3px solid transparent}
+#warden .wd-tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+#warden .wd-body{overflow:auto;padding:.8rem .95rem 1.2rem;flex:1}
+#warden .wd-body h3{font-family:var(--display);text-transform:uppercase;letter-spacing:.05em;font-size:1.05rem;margin:1rem 0 .4rem}
+#warden .wd-body h3:first-child{margin-top:0}
+#warden .wd-body p{margin:.3rem 0 .55rem}
+#warden .fine{font-size:.82rem;color:var(--ink-2)}
+#warden .tools{display:grid;grid-template-columns:repeat(4,1fr);gap:.35rem}
+#warden .tools .btn{font-size:.85rem;padding:.3rem .2rem;min-height:2.4rem}
+#warden .btn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#warden .card{border:1.5px solid var(--line);border-radius:4px;padding:.55rem .65rem;margin:.45rem 0;background:var(--paper-2)}
+#warden .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:.35rem}
+#warden .stat{background:var(--paper-2);border-radius:4px;padding:.4rem .5rem}
+#warden .stat b{display:block;font:700 1.6rem/1 var(--display)}
+#warden .stat span{font-size:.75rem;color:var(--ink-2)}
+#warden .rule{border:1.5px solid var(--line);border-radius:4px;padding:.5rem .6rem;margin:.5rem 0;line-height:2}
+#warden .rule.off{opacity:.5}
+#warden .rule select{font:inherit;font-weight:600;border:1.5px solid var(--line);border-radius:3px;background:var(--paper);color:var(--ink);padding:.05rem .2rem}
+#warden .rule select.shared{border-color:var(--lilac);box-shadow:0 0 0 2px color-mix(in srgb,var(--lilac) 25%,transparent)}
+#warden .rule .rh{display:flex;justify-content:space-between;align-items:center;font:700 .85rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+#warden .log{list-style:none;padding:0;margin:0;font-size:.86rem}
+#warden .log li{padding:.3rem .2rem;border-bottom:1px solid var(--line);cursor:pointer}
+#warden .log li:hover{background:var(--paper-2)}
+#warden .log li.past{opacity:1}#warden .log li.future{opacity:.45}
+#warden .pill{display:inline-block;font:700 .72rem var(--display);letter-spacing:.05em;text-transform:uppercase;padding:.05rem .4rem;border-radius:2px;color:#fff}
+#warden .p-caught{background:#2b7438}#warden .p-alerted{background:#0b7c8f}#warden .p-seen{background:#8a5800}#warden .p-late{background:#7648b3}#warden .p-unseen{background:#b0271f}
+#warden table{width:100%;border-collapse:collapse;font-size:.9rem}
+#warden th,#warden td{text-align:right;padding:.3rem .35rem;border-bottom:1px solid var(--line)}
+#warden th:first-child,#warden td:first-child{text-align:left}
+#warden td.win{font-weight:700;color:var(--good)}
+#warden .wd-time{grid-column:1;display:flex;gap:.6rem;align-items:center;padding:.45rem .8rem;border-top:1.5px solid var(--line);background:var(--paper)}
+#warden .wd-time input[type=range]{flex:1;accent-color:var(--accent)}
+#warden .wd-time .clk{font:700 1.35rem var(--display);min-width:3.6rem;text-align:center}
+#warden .wd-time .btn{min-height:2.2rem;padding:.25rem .7rem}
+#warden input[type=range].hd{width:100%}
+@media (max-width:820px){#warden{grid-template-columns:1fr;grid-template-rows:auto 55vh auto 1fr}#warden .wd-side{grid-row:4;grid-column:1;border-left:0;border-top:1.5px solid var(--line)}#warden .wd-time{grid-row:3}}
+`;
+  function buildDom() {
+    if ($('warden')) return;
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    const el = document.createElement('section');
+    el.id = 'warden'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wd-h');
+    el.innerHTML = `
+<div class="wd-top">
+  <h2 id="wd-h">Warden sandbox</h2><span class="sim">Simulation · invented intruders</span>
+  <span class="sp"></span>
+  <span>Layout</span>
+  <button class="btn" type="button" data-slot="A">A</button><button class="btn" type="button" data-slot="B">B</button>
+  <span>Night</span>
+  <button class="btn" type="button" id="wd-prev" aria-label="Previous night">‹</button><strong id="wd-seed">1</strong><button class="btn" type="button" id="wd-next" aria-label="Next night">›</button>
+  <button class="btn" type="button" id="wd-close">Close</button>
+</div>
+<div class="wd-map"><canvas id="wd-c" role="img" aria-label="Top-down map of the reserve with the sensors you have placed and tonight's simulated intruders"></canvas>
+  <div class="wd-zoom"><button class="btn" type="button" id="wd-zin" aria-label="Zoom in">+</button><button class="btn" type="button" id="wd-zout" aria-label="Zoom out">−</button><button class="btn" type="button" id="wd-zfit" aria-label="Fit the reserve">⤢</button></div>
+  <div class="wd-note" id="wd-note"></div></div>
+<div class="wd-time"><button class="btn" type="button" id="wd-play">Play</button><span class="clk" id="wd-clk">18:00</span><input type="range" id="wd-t" min="0" max="${NIGHT}" step="60" value="0" aria-label="Time of night"><span class="fine">rewind or scrub the night</span></div>
+<div class="wd-side">
+  <div class="wd-tabs" role="tablist">
+    <button role="tab" data-tab="build">Build</button><button role="tab" data-tab="rules">Rules</button><button role="tab" data-tab="night">Tonight</button><button role="tab" data-tab="compare">Compare</button>
+  </div>
+  <div class="wd-body" id="wd-body"></div>
+</div>`;
+    document.body.appendChild(el);
+    el.querySelectorAll('[data-slot]').forEach((b) => b.addEventListener('click', () => { S.slot = b.dataset.slot; S.sel = null; rerun(); }));
+    el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.tab; panel(); }));
+    $('wd-prev').addEventListener('click', () => { S.seed = Math.max(1, S.seed - 1); rerun(); });
+    $('wd-next').addEventListener('click', () => { S.seed += 1; rerun(); });
+    $('wd-close').addEventListener('click', () => WD.close());
+    $('wd-play').addEventListener('click', () => { S.playing = !S.playing; if (S.playing && S.t >= NIGHT) S.t = 0; loop(); syncTime(); });
+    $('wd-t').addEventListener('input', (e) => { S.t = +e.target.value; S.playing = false; syncTime(); draw(); panelTimes(); });
+    $('wd-zin').addEventListener('click', () => zoom(1.5));
+    $('wd-zout').addEventListener('click', () => zoom(1 / 1.5));
+    $('wd-zfit').addEventListener('click', () => { fit(); draw(); });
+    wireCanvas();
+    window.addEventListener('resize', () => { if (WD.open) { size(); draw(); } });
+    el.addEventListener('keydown', onKey);
+  }
+
+  /* ---------------- canvas: view, drawing, interaction ---------------- */
+  let cv = null, cx = null, cw = 0, ch = 0, dpr = 1;
+  function size() {
+    cv = $('wd-c'); cx = cv.getContext('2d');
+    const r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1);
+    cw = Math.max(200, r.width); ch = Math.max(200, r.height);
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+  }
+  function fit() { S.view.cx = 0; S.view.cz = 0; S.view.s = Math.min(cw, ch) / (W.SIZE - 2 * FENCE_IN + 80); }
+  const sx = (x) => (x - S.view.cx) * S.view.s + cw / 2, sz = (z) => (z - S.view.cz) * S.view.s + ch / 2;
+  const wx = (px) => (px - cw / 2) / S.view.s + S.view.cx, wz = (py) => (py - ch / 2) / S.view.s + S.view.cz;
+  function zoom(f, px, py) {
+    px = px ?? cw / 2; py = py ?? ch / 2;
+    const ax = wx(px), az = wz(py);
+    const s0 = Math.min(cw, ch) / W.SIZE;
+    S.view.s = U.clamp(S.view.s * f, s0 * 0.9, s0 * 24);
+    S.view.cx = ax - (px - cw / 2) / S.view.s; S.view.cz = az - (py - ch / 2) / S.view.s;
+    draw();
+  }
+
+  function draw() {
+    if (!cx || !WD.open) return;
+    const R = S.result, t = S.t, v = S.view, s = v.s;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.fillStyle = '#cfd6c0'; cx.fillRect(0, 0, cw, ch);
+    cx.imageSmoothingEnabled = true;
+    cx.drawImage(baseImage(), sx(-W.HALF), sz(-W.HALF), W.SIZE * s, W.SIZE * s);
+    // night: darken as the clock runs, so the map reads as the hour it is
+    const dark = 0.18 + 0.22 * Math.sin(Math.PI * U.clamp(t / NIGHT, 0, 1));
+    cx.fillStyle = `rgba(12,20,40,${dark.toFixed(3)})`; cx.fillRect(0, 0, cw, ch);
+    const g = geo();
+    // fence
+    const b = W.HALF - FENCE_IN;
+    cx.setLineDash([8, 5]); cx.lineWidth = 2; cx.strokeStyle = 'rgba(245,240,220,.9)'; cx.strokeRect(sx(-b), sz(-b), 2 * b * s, 2 * b * s); cx.setLineDash([]);
+    // lodge + gates
+    marker(sx(g.camp.x), sz(g.camp.z), 'L', '#1b2219', g.camp.name);
+    for (const gt of g.gates) marker(sx(gt.x), sz(gt.z), 'G', '#5a4a14', gt.name);
+    // radio links
+    const lk = R ? R.links : links(L());
+    const byId = {}; for (const q of L()) byId[q.id] = q;
+    cx.lineWidth = 1.5; cx.setLineDash([3, 4]); cx.strokeStyle = 'rgba(76,197,216,.95)';
+    for (const q of L()) {
+      const l = lk[q.id]; if (!l || !l.ok || !l.via || l.via === 'own backhaul') continue;
+      const p = l.via === 'lodge' ? g.camp : byId[l.via]; if (!p) continue;
+      cx.beginPath(); cx.moveTo(sx(q.x), sz(q.z)); cx.lineTo(sx(p.x), sz(p.z)); cx.stroke();
+    }
+    cx.setLineDash([]);
+    // sensors
+    const recent = {}; if (R) for (const d of R.dets) if (d.t <= t && t - d.t < 600) recent[d.s] = d;
+    for (const q of L()) drawSensor(q, lk[q.id], recent[q.id], q.id === S.sel);
+    drawSuggest();
+    if (!R) return;
+    // intruders: trail so far, and where they are now
+    for (const it of R.night) {
+      if (t < it.t0) continue;
+      const col = it.kind === 'vehicle' ? '#ff9a1f' : '#ff3b30', o = R.outcome.find((x) => x.it === it);
+      const stop = Math.min(t, it.t1, o && o.hit ? o.hit.resp.hit.t : Infinity);
+      cx.beginPath(); let first = true;
+      for (const p of it.pts) { if (p.t > stop) break; if (first) { cx.moveTo(sx(p.x), sz(p.z)); first = false; } else cx.lineTo(sx(p.x), sz(p.z)); }
+      const here = posAt(it, stop); if (here) cx.lineTo(sx(here.x), sz(here.z));
+      cx.lineWidth = 2.2; cx.setLineDash(it.kind === 'vehicle' ? [] : [5, 4]); cx.strokeStyle = col; cx.stroke(); cx.setLineDash([]);
+      if (here && (t <= it.t1)) {
+        const caught = o && o.hit && t >= o.hit.resp.hit.t;
+        cx.beginPath(); cx.arc(sx(here.x), sz(here.z), caught ? 8 : 6, 0, U.TAU); cx.fillStyle = caught ? '#2b7438' : col; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.stroke();
+        if (caught) tag(sx(here.x) + 10, sz(here.z) - 10, 'stopped ' + clock(o.hit.resp.hit.t));
+      }
+    }
+    // responders
+    for (const a of R.alerts) {
+      if (!a.resp || !a.resp.base || !a.resp.hit || t < a.resp.go) continue;
+      const h = a.resp.hit, u = U.clamp((t - a.resp.go) / Math.max(1, h.t - a.resp.go), 0, 1);
+      const x = a.resp.base.x + (h.x - a.resp.base.x) * u, z = a.resp.base.z + (h.z - a.resp.base.z) * u;
+      cx.beginPath(); cx.moveTo(sx(a.resp.base.x), sz(a.resp.base.z)); cx.lineTo(sx(x), sz(z)); cx.lineWidth = 2.5; cx.strokeStyle = '#2f7dff'; cx.stroke();
+      cx.beginPath(); cx.arc(sx(x), sz(z), 5, 0, U.TAU); cx.fillStyle = '#2f7dff'; cx.fill();
+    }
+    // alerts as rings where they were seen
+    for (const a of R.alerts) {
+      if (a.t > t) continue;
+      const age = t - a.t; if (age > 1800) continue;
+      cx.beginPath(); cx.arc(sx(a.d.x), sz(a.d.z), 10 + age / 90, 0, U.TAU); cx.lineWidth = 2; cx.strokeStyle = `rgba(255,214,10,${(1 - age / 1800).toFixed(2)})`; cx.stroke();
+    }
+  }
+  function marker(x, y, ch2, col, title) {
+    cx.beginPath(); cx.arc(x, y, 8, 0, U.TAU); cx.fillStyle = col; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = '#f3efe0'; cx.stroke();
+    cx.fillStyle = '#f3efe0'; cx.font = '700 11px "Barlow Condensed",Arial'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(ch2, x, y + 0.5);
+    if (S.view.s > Math.min(cw, ch) / W.SIZE * 1.6) tag(x + 11, y - 10, title);
+  }
+  function tag(x, y, t) {
+    cx.font = '600 12px "Barlow Condensed",Arial'; cx.textAlign = 'left'; cx.textBaseline = 'middle';
+    cx.lineWidth = 3; cx.strokeStyle = 'rgba(20,24,18,.85)'; cx.strokeText(t, x, y); cx.fillStyle = '#f6f2df'; cx.fillText(t, x, y);
+  }
+  function drawSensor(q, lk, hit, sel) {
+    const spec = SPEC[q.type], x = sx(q.x), y = sz(q.z), s = S.view.s;
+    const ok = lk && lk.ok, r = Math.max(spec.range * s, q.type === 'cam' ? 9 : 6);
+    const base = q.type === 'cam' ? '255,255,255' : q.type === 'rad' ? '170,120,255' : '76,197,216';
+    cx.beginPath();
+    if (spec.fov >= 360) cx.arc(x, y, r, 0, U.TAU);
+    else { const a0 = (q.h || 0) - Math.PI / 2 - spec.fov * U.DEG / 2, a1 = a0 + spec.fov * U.DEG; cx.moveTo(x, y); cx.arc(x, y, r, a0, a1); cx.closePath(); }
+    cx.fillStyle = `rgba(${base},${hit ? 0.55 : 0.2})`; cx.fill();
+    cx.lineWidth = sel ? 2.5 : 1.2; cx.strokeStyle = sel ? '#ffd60a' : `rgba(${base},.85)`; cx.stroke();
+    // the body: a square camera, a round rad box, a triangle mast -- shape, not just colour
+    cx.beginPath();
+    if (q.type === 'cam') cx.rect(x - 5, y - 5, 10, 10); else if (q.type === 'rad') cx.arc(x, y, 5.5, 0, U.TAU); else { cx.moveTo(x, y - 7); cx.lineTo(x + 6.5, y + 5); cx.lineTo(x - 6.5, y + 5); cx.closePath(); }
+    cx.fillStyle = ok ? (hit ? '#ffd60a' : '#1b2219') : '#777'; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = sel ? '#ffd60a' : '#fff'; cx.stroke();
+    if (!ok && spec.needsLink) { cx.fillStyle = '#ffd60a'; cx.font = '700 12px "Barlow Condensed",Arial'; cx.textAlign = 'center'; cx.fillText('!', x + 9, y - 9); }
+  }
+
+  let drag = null;
+  function hitTest(px, py) {
+    let best = null, bd = 14;
+    for (const q of L()) { const d = Math.hypot(sx(q.x) - px, sz(q.z) - py); if (d < bd) { bd = d; best = q; } }
+    return best;
+  }
+  function wireCanvas() {
+    const c = $('wd-c');
+    const pos = (e) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    c.addEventListener('pointerdown', (e) => {
+      const [px, py] = pos(e); c.setPointerCapture(e.pointerId);
+      const hit = hitTest(px, py);
+      if (S.tool === 'erase' && hit) { S.layouts[S.slot] = L().filter((q) => q !== hit); S.sel = null; rerun(); return; }
+      if (hit) { S.sel = hit.id; drag = { kind: 'move', q: hit, moved: false, rot: e.shiftKey }; panel(); draw(); return; }
+      if (S.tool === 'cam' || S.tool === 'rad' || S.tool === 'mast') {
+        const x = wx(px), z = wz(py);
+        if (fenceDist(x, z) < 0) { note('That is outside the fence.'); return; }
+        const q = mk(S.tool, x, z, 0);
+        // a new camera faces the nearest road or water, whichever is closer: a sensible start
+        const rd = W.roadNear(x, z, 300); if (rd) q.h = U.headingTo(rd.x - x, rd.z - z);
+        L().push(q); S.sel = q.id; drag = { kind: 'rot', q, moved: false }; rerun(); return;
+      }
+      S.sel = null; drag = { kind: 'pan', x0: px, y0: py, cx: S.view.cx, cz: S.view.cz }; panel(); draw();
+    });
+    c.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const [px, py] = pos(e);
+      if (drag.kind === 'pan') { S.view.cx = drag.cx - (px - drag.x0) / S.view.s; S.view.cz = drag.cz - (py - drag.y0) / S.view.s; draw(); return; }
+      drag.moved = true;
+      if (drag.kind === 'rot' || drag.rot) { drag.q.h = U.headingTo(wx(px) - drag.q.x, wz(py) - drag.q.z); }
+      else { const x = wx(px), z = wz(py); if (fenceDist(x, z) >= 0) { drag.q.x = Math.round(x); drag.q.z = Math.round(z); } }
+      S.result = null; draw();
+    });
+    const end = () => { if (drag && drag.kind !== 'pan' && drag.moved) rerun(); drag = null; };
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+    c.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const [px, py] = pos(e);
+      const q = S.sel && L().find((x) => x.id === S.sel);
+      if (q && e.shiftKey) { q.h = (q.h || 0) + Math.sign(e.deltaY) * 5 * U.DEG; rerun(); return; }
+      zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, px, py);
+    }, { passive: false });
+  }
+  function onKey(e) {
+    if (e.target && /select|input/i.test(e.target.tagName) && e.key !== 'Escape') return;
+    e.stopPropagation();
+    if (e.key === 'Escape') { WD.close(); return; }
+    const q = S.sel && L().find((x) => x.id === S.sel);
+    if (q && (e.key === 'Delete' || e.key === 'Backspace')) { S.layouts[S.slot] = L().filter((x) => x !== q); S.sel = null; rerun(); e.preventDefault(); }
+    if (q && (e.key === '[' || e.key === ']')) { q.h = (q.h || 0) + (e.key === ']' ? 10 : -10) * U.DEG; rerun(); }
+    if (e.key === ' ') { S.playing = !S.playing; loop(); syncTime(); e.preventDefault(); }
+  }
+  let noteTimer = 0;
+  function note(t) { const n = $('wd-note'); n.textContent = t; clearTimeout(noteTimer); noteTimer = setTimeout(baseNote, 3500); }
+  function baseNote() { const n = $('wd-note'); if (n) n.textContent = 'Simulation. Intruders and sensor figures are invented for illustration, not WPS data. Same night number = same intruders for every layout.'; }
+
+  /* ---------------- run + play ---------------- */
+  let rerunTimer = 0;
+  function rerun() {
+    clearTimeout(rerunTimer);
+    rerunTimer = setTimeout(() => {
+      S.result = simulate(L(), S.rules, S.seed);
+      S.compare = null; S.suggest = null;
+      save(); syncTop(); panel(); draw();
+    }, 30);
+  }
+  let raf = 0, lastT = 0;
+  function loop() {
+    cancelAnimationFrame(raf); lastT = performance.now();
+    const step = (now) => {
+      if (!S.playing || !WD.open) return;
+      S.t = Math.min(NIGHT, S.t + (now - lastT) / 1000 * (NIGHT / 45)); lastT = now;
+      if (S.t >= NIGHT) S.playing = false;
+      syncTime(); draw(); panelTimes();
+      if (S.playing) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  function syncTime() { $('wd-t').value = S.t; $('wd-clk').textContent = clock(S.t); $('wd-play').textContent = S.playing ? 'Pause' : 'Play'; }
+  function syncTop() {
+    document.querySelectorAll('#warden [data-slot]').forEach((b) => b.classList.toggle('on', b.dataset.slot === S.slot));
+    document.querySelectorAll('#warden [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)));
+    $('wd-seed').textContent = S.seed;
+  }
+
+  /* ---------------- the side panel ---------------- */
+  function sentence(r) {
+    const sel = (k) => '<select data-r="' + r.id + '" data-k="' + k + '" aria-label="' + k + '">' + Object.entries(ATOMS[k]).map(([v, t]) => '<option value="' + v + '"' + (r[k] === v ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>';
+    return 'If ' + sel('what') + ' is seen ' + sel('where') + ', ' + sel('when') + ', ' + sel('tell') + '.';
+  }
+  function panel() {
+    syncTop();
+    const body = $('wd-body'); if (!body) return;
+    const R = S.result, tab = S.tab;
+    if (tab === 'build') {
+      const q = S.sel && L().find((x) => x.id === S.sel), lk = R ? R.links : links(L());
+      const counts = { cam: 0, rad: 0, mast: 0 }; for (const s of L()) counts[s.type]++;
+      const lost = L().filter((s) => SPEC[s.type].needsLink && !(lk[s.id] && lk[s.id].ok)).length;
+      body.innerHTML = '<h3>Layout ' + S.slot + '</h3><p class="fine">' + esc(S.names[S.slot]) + '</p>'
+        + '<div class="tools">' + [['select', 'Move'], ['cam', 'Camera'], ['rad', 'Rad box'], ['mast', 'Mast'], ['erase', 'Erase']].map(([k, t]) => '<button class="btn' + (S.tool === k ? ' on' : '') + '" type="button" data-tool="' + k + '">' + t + '</button>').join('') + '</div>'
+        + '<p class="fine">Pick a sensor and click the map to place it — keep the button held and drag to aim it. Drag a sensor to move it; Shift-drag, Shift-scroll or <kbd>[</kbd> <kbd>]</kbd> to turn it; <kbd>Delete</kbd> removes it. Drag empty ground to pan, scroll to zoom.</p>'
+        + '<p><strong>' + counts.cam + '</strong> cameras · <strong>' + counts.rad + '</strong> rad boxes · <strong>' + counts.mast + '</strong> masts'
+        + (lost ? '<br><span style="color:var(--warn)">⚠ ' + lost + ' camera' + (lost > 1 ? 's have' : ' has') + ' no radio path to the lodge — marked “!”. What they see waits on the SD card until morning.</span>' : '') + '</p>'
+        + (q ? '<div class="card"><strong>' + esc(SPEC[q.type].name) + ' #' + q.id + '</strong> · ' + (lk[q.id] && lk[q.id].ok ? 'linked via ' + esc(lk[q.id].via === 'lodge' ? 'the lodge' : lk[q.id].via === 'own backhaul' ? 'its own backhaul' : 'rad box #' + lk[q.id].via) : '<span style="color:var(--warn)">no radio link</span>')
+          + (SPEC[q.type].fov < 360 ? '<br><label class="fine">Facing <input class="hd" type="range" min="0" max="359" step="1" value="' + Math.round(((q.h || 0) / U.DEG + 360) % 360) + '" data-heading></label>' : '')
+          + '<p class="fine">' + esc(SPEC[q.type].blurb) + '</p><button class="btn danger" type="button" data-del>Remove</button></div>' : '')
+        + '<h3>Kit</h3>' + ['cam', 'rad', 'mast'].map((k) => '<p class="fine"><strong>' + esc(SPEC[k].name) + '.</strong> ' + esc(SPEC[k].blurb) + '</p>').join('')
+        + '<h3>This layout</h3><div class="row"><button class="btn" type="button" data-copy>Copy ' + S.slot + ' → ' + (S.slot === 'A' ? 'B' : 'A') + '</button> <button class="btn" type="button" data-clear>Clear ' + S.slot + '</button> <button class="btn" type="button" data-reset>Reset both</button></div>';
+      body.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => { S.tool = b.dataset.tool; panel(); }));
+      const hd = body.querySelector('[data-heading]'); if (hd) hd.addEventListener('input', () => { q.h = +hd.value * U.DEG; S.result = null; draw(); }), hd.addEventListener('change', rerun);
+      const del = body.querySelector('[data-del]'); if (del) del.addEventListener('click', () => { S.layouts[S.slot] = L().filter((x) => x !== q); S.sel = null; rerun(); });
+      body.querySelector('[data-copy]').addEventListener('click', () => { const o = S.slot === 'A' ? 'B' : 'A'; S.layouts[o] = L().map((s) => mk(s.type, s.x, s.z, s.h)); S.names[o] = 'copy of ' + S.slot; rerun(); note('Copied ' + S.slot + ' into ' + o + '.'); });
+      body.querySelector('[data-clear]').addEventListener('click', () => { S.layouts[S.slot] = []; S.names[S.slot] = S.slot + ' — your layout'; S.sel = null; rerun(); });
+      body.querySelector('[data-reset]').addEventListener('click', () => { nextId = 1; S.layouts = { A: layoutObvious(), B: layoutLinked() }; S.names = { A: 'A — the obvious places', B: 'B — linked, plus a mast' }; S.rules = DEFAULT_RULES(); S.sel = null; rerun(); });
+    } else if (tab === 'rules') {
+      // a piece used by more than one live rule is shown as shared -- the point of atomising
+      const use = {}; for (const r of S.rules) if (r.on) for (const k of ['what', 'where', 'when', 'tell']) { const key = k + ':' + r[k]; use[key] = (use[key] || 0) + 1; }
+      const fireCount = {}; if (R) for (const a of R.alerts) fireCount[a.rule] = (fireCount[a.rule] || 0) + 1;
+      body.innerHTML = '<h3>Warden rules</h3><p class="fine">Each rule is one sentence a person could say out loud. Warden breaks it into pieces — <em>what</em>, <em>where</em>, <em>when</em>, <em>who to tell</em> — and checks every report from every sensor against every piece. A piece that two rules both use is outlined in lilac: change the meaning of “near a gate” once and every rule that says it changes with it.</p>'
+        + S.rules.map((r, i) => '<div class="rule' + (r.on ? '' : ' off') + '"><div class="rh"><span>Rule ' + (i + 1) + ' · fired ' + (fireCount[r.id] || 0) + '× tonight</span><span><label><input type="checkbox" data-on="' + r.id + '"' + (r.on ? ' checked' : '') + '> on</label> <button class="btn small" type="button" data-rm="' + r.id + '" aria-label="Remove rule ' + (i + 1) + '">✕</button></span></div>' + sentence(r) + '</div>').join('')
+        + '<button class="btn" type="button" data-add>Add a rule</button>'
+        + '<h3>Who answers</h3><p class="fine"><strong>APU</strong>: leaves the lodge 3 min after the alert at 5 m/s. <strong>Gate team</strong>: leaves its gate after 1 min at 4 m/s, and only answers within 800 m of its gate. <strong>Control room</strong>: logs it, sends nobody. All three are sandbox assumptions.</p>';
+      body.querySelectorAll('select[data-r]').forEach((s) => { const r = S.rules.find((x) => x.id === +s.dataset.r); if (r && r.on && use[s.dataset.k + ':' + r[s.dataset.k]] > 1) s.classList.add('shared'); s.addEventListener('change', () => { r[s.dataset.k] = s.value; rerun(); }); });
+      body.querySelectorAll('[data-on]').forEach((c) => c.addEventListener('change', () => { S.rules.find((x) => x.id === +c.dataset.on).on = c.checked; rerun(); }));
+      body.querySelectorAll('[data-rm]').forEach((c) => c.addEventListener('click', () => { S.rules = S.rules.filter((x) => x.id !== +c.dataset.rm); rerun(); }));
+      body.querySelector('[data-add]').addEventListener('click', () => { S.rules.push({ id: Math.max(0, ...S.rules.map((r) => r.id)) + 1, on: true, what: 'people', where: 'water', when: 'deep', tell: 'apu' }); rerun(); });
+    } else if (tab === 'night') {
+      if (!R) { body.innerHTML = '<p>Running…</p>'; return; }
+      const m = R.m;
+      const stat = (n, t) => '<div class="stat"><b>' + n + '</b><span>' + t + '</span></div>';
+      body.innerHTML = '<h3>Night ' + S.seed + ' · layout ' + S.slot + '</h3>'
+        + '<div class="stats">' + stat(m.caught + '/' + m.intruders, 'stopped') + stat(m.inTime, 'known about in time') + stat(m.late, 'seen, but only on the SD card') + stat(m.unseen, 'never seen') + stat(m.falseCallouts, 'callouts for an animal') + stat(m.falseLogged, 'animal alarms logged') + '</div>'
+        + '<h3>Who came in</h3>' + R.outcome.map((o) => '<div class="card"><span class="pill p-' + o.state + '">' + ({ caught: 'stopped', alerted: 'alerted, not reached', seen: 'seen, no rule fired', late: 'seen too late', unseen: 'never seen' })[o.state] + '</span> <strong>' + esc(o.it.label) + '</strong><br><span class="fine">In at ' + clock(o.it.t0) + (o.it.gate ? ' through ' + esc(o.it.gate) : ' over the fence') + ', heading for ' + esc(o.it.target || 'the interior') + ', out at ' + clock(o.it.t1) + '.'
+          + (o.firstSeen !== null ? ' First seen ' + clock(o.firstSeen) + '.' : '') + (o.hit ? ' Stopped at ' + clock(o.hit.resp.hit.t) + ' by ' + RESP[o.hit.tell].long + '.' : '') + '</span>'
+          + ' <button class="btn small" type="button" data-jump="' + (o.it.t0) + '">Watch</button></div>').join('')
+        + (R.night.length ? '' : '<p>No one came in tonight. Try another night.</p>')
+        + '<h3>Warden’s log</h3><ul class="log" id="wd-log">' + R.alerts.map((a) => {
+          const r = S.rules.find((x) => x.id === a.rule), idx = S.rules.indexOf(r) + 1, it = a.d.intr && R.night.find((x) => x.id === a.d.intr);
+          return '<li data-t="' + a.t + '" data-jump="' + Math.min(NIGHT, a.d.t) + '"><strong>' + (a.t >= MORNING ? '06:00*' : clock(a.t)) + '</strong> Rule ' + idx + ' → ' + esc(RESP[a.tell].name) + ': ' + esc(a.d.kind === 'motion' ? 'movement' : a.d.kind === 'people' ? 'people on foot' : 'a vehicle') + ' at ' + esc(SPEC[a.d.type].short.toLowerCase()) + ' #' + a.d.s
+            + (a.d.animal ? ' <em>(it was an animal)</em>' : it ? '' : '')
+            + (a.t >= MORNING ? ' <em>— read off the card at dawn, seen at ' + clock(a.d.t) + '</em>' : '')
+            + (a.resp && a.resp.out ? ' <em>— outside the gate team’s area</em>' : '') + '</li>';
+        }).join('') + '</ul>' + (R.alerts.length ? '' : '<p class="fine">No rule fired.</p>');
+      body.querySelectorAll('[data-jump]').forEach((li) => li.addEventListener('click', () => { S.t = +li.dataset.jump; S.playing = false; syncTime(); draw(); panelTimes(); }));
+      panelTimes();
+    } else if (tab === 'compare') {
+      const C = S.compare;
+      body.innerHTML = '<h3>A against B</h3><p class="fine">Both layouts face the <em>same</em> invented nights — same intruders, same routes, same times — with your current rules. That is what lets a difference be about the layouts and not about luck.</p>'
+        + '<button class="btn primary" type="button" data-cmp>Run 30 nights on both</button>'
+        + (C ? cmpTable(C) : '')
+        + '<h3>Where should the next one go?</h3><p class="fine">Tries a sensor at about forty-five spots along the routes intruders actually took over 12 nights, keeps whichever adds the most stops, and shows it on the map. A plain search, not AI — and it can only find what the invented intruders do.</p>'
+        + '<div class="row"><button class="btn" type="button" data-sug="cam">Next camera for ' + S.slot + '</button> <button class="btn" type="button" data-sug="rad">Next rad box for ' + S.slot + '</button></div>'
+        + (S.suggest ? '<div class="card">' + S.suggest.html + (S.suggest.q ? ' <button class="btn small" type="button" data-keep>Add it</button>' : '') + '</div>' : '');
+      body.querySelector('[data-cmp]').addEventListener('click', () => { body.querySelector('[data-cmp]').textContent = 'Running…'; setTimeout(() => { const seeds = Array.from({ length: 30 }, (_, i) => 1000 + i); S.compare = { n: 30, A: batch(S.layouts.A, S.rules, seeds), B: batch(S.layouts.B, S.rules, seeds), ca: S.layouts.A.length, cb: S.layouts.B.length }; panel(); }, 20); });
+      body.querySelectorAll('[data-sug]').forEach((b) => b.addEventListener('click', () => { b.textContent = 'Searching…'; setTimeout(() => { S.suggest = suggest(b.dataset.sug); panel(); draw(); flash(); }, 20); }));
+      const keep = body.querySelector('[data-keep]'); if (keep) keep.addEventListener('click', () => { L().push(S.suggest.q); S.sel = S.suggest.q.id; S.suggest = null; rerun(); });
+    }
+  }
+  function cmpTable(C) {
+    // `better` is +1 when higher wins, -1 when lower wins, 0 when neither (a count, not a score)
+    const row = (label, a, b, better, fmt) => {
+      const wa = better && (better > 0 ? a > b : a < b), wb = better && (better > 0 ? b > a : b < a);
+      fmt = fmt || ((v) => v);
+      return '<tr><td>' + label + '</td><td class="' + (wa ? 'win' : '') + '">' + fmt(a, 'A') + '</td><td class="' + (wb ? 'win' : '') + '">' + fmt(b, 'B') + '</td></tr>';
+    };
+    const pct = (n, d) => d ? Math.round(100 * n / d) + '%' : '—';
+    return '<table><thead><tr><th>' + C.n + ' nights</th><th>A</th><th>B</th></tr></thead><tbody>'
+      + row('Intruders', C.A.intruders, C.B.intruders, 0)
+      + row('Stopped', C.A.caught, C.B.caught, 1, (v, k) => v + ' (' + pct(v, C[k].intruders) + ')')
+      + row('Known about in time', C.A.inTime, C.B.inTime, 1)
+      + row('Seen only on the SD card', C.A.late, C.B.late, -1)
+      + row('Never seen', C.A.unseen, C.B.unseen, -1)
+      + row('Callouts for an animal', C.A.falseCallouts, C.B.falseCallouts, -1)
+      + row('Sensors', C.ca, C.cb, 0)
+      + '</tbody></table><p class="fine">Small numbers: 30 nights is well under a hundred intruders, so a difference of one or two is noise. Look for a gap that holds when you change the rules and run it again.</p>';
+  }
+  /** greedy: which single new sensor adds the most stops (then most in-time detections)? */
+  function suggest(type) {
+    const seeds = Array.from({ length: 12 }, (_, i) => 2000 + i);
+    const base = batch(L(), S.rules, seeds);
+    const cands = [];
+    for (const sd of seeds) for (const it of nightOf(sd)) for (let k = 3; k < it.pts.length - 3; k += Math.max(3, Math.floor(it.pts.length / 5))) cands.push(it.pts[k]);
+    const pick = cands.filter((_, i) => i % Math.max(1, Math.ceil(cands.length / 45)) === 0);
+    let best = null;
+    for (const p of pick) {
+      const off = type === 'cam' ? 18 : 0, a = h01(p.x | 0, p.z | 0, 5, 5) * U.TAU;
+      const x = p.x + Math.sin(a) * off, z = p.z - Math.cos(a) * off;
+      const q = { id: 900000 + cands.indexOf(p), type, x: Math.round(x), z: Math.round(z), h: U.headingTo(p.x - x, p.z - z) };
+      const r = batch(L().concat([q]), S.rules, seeds);
+      const score = (r.caught - base.caught) * 10 + (r.inTime - base.inTime) - r.falseCallouts * 0.3;
+      if (!best || score > best.score) best = { q, score, r };
+    }
+    if (!best || best.score <= 0) return { html: 'Nothing a single ' + SPEC[type].name.toLowerCase() + ' could add showed up over 12 nights. Often that means the sensors you have cannot reach the lodge — try a rad box.' };
+    const q = mk(type, best.q.x, best.q.z, best.q.h);
+    return { q, html: '<strong>Here</strong> (flashing on the map): over 12 nights it takes stops from ' + base.caught + ' to ' + best.r.caught + ' and in-time detections from ' + base.inTime + ' to ' + best.r.inTime + '.' };
+  }
+  function panelTimes() {
+    const log = $('wd-log'); if (!log) return;
+    log.querySelectorAll('li').forEach((li) => { const past = +li.dataset.t <= S.t; li.classList.toggle('past', past); li.classList.toggle('future', !past); });
+  }
+
+  /* ---------------- open / close ---------------- */
+  WD.openSandbox = function () {
+    if (GM.state !== 'title') return false;
+    buildDom();
+    const el = $('warden');
+    $('loading').hidden = false;
+    setTimeout(() => {
+      try {
+        GEO = null; load(); geo(); baseImage();
+        el.hidden = false; WD.open = true;
+        size(); fit(); baseNote();
+        S.playing = false;
+        // open on the first person through the fence, so the first thing Dave sees is something happening
+        const first = nightOf(S.seed).reduce((m, it) => Math.min(m, it.t0), NIGHT);
+        S.t = first < NIGHT ? Math.max(0, Math.floor((first + 900) / 60) * 60) : 2.5 * 3600; syncTime();
+        rerun();
+        el.querySelector('#wd-close').focus();
+      } finally { $('loading').hidden = true; }
+    }, 30);
+    return true;
+  };
+  WD.close = function () { const el = $('warden'); if (el) el.hidden = true; WD.open = false; S.playing = false; const b = $('b-twarden'); if (b) b.focus(); };
+  // a pending suggestion flashes on the map: ONE timer, owned here, so redraws never stack timers
+  let flashTimer = 0;
+  function flash() {
+    clearInterval(flashTimer);
+    flashTimer = setInterval(() => { if (!WD.open || !S.suggest || !S.suggest.q) { clearInterval(flashTimer); return; } draw(); }, 300);
+  }
+  function drawSuggest() {
+    if (!S.suggest || !S.suggest.q || !cx) return;
+    const q = S.suggest.q, on = (performance.now() / 300 | 0) % 2;
+    cx.beginPath(); cx.arc(sx(q.x), sz(q.z), 14, 0, U.TAU); cx.lineWidth = 3; cx.strokeStyle = on ? '#ffd60a' : '#ff3b30'; cx.stroke();
+  }
+
+  /* ---------------- the title-screen button ---------------- */
+  (function addButton() {
+    const after = $('b-tsettings'); if (!after || $('b-twarden')) return;
+    const b = document.createElement('button');
+    b.className = 'btn'; b.type = 'button'; b.id = 'b-twarden'; b.textContent = 'Warden sandbox';
+    b.title = 'A digital twin of this reserve: place sensors, run a simulated night, test Warden rules';
+    b.addEventListener('click', () => WD.openSandbox());
+    after.insertAdjacentElement('afterend', b);
+  })();
+
+  /* ---------------- test hooks ---------------- */
+  WD.debug = {
+    simulate: (layout, rules, seed) => simulate(layout || L(), rules || S.rules, seed || S.seed),
+    night: nightOf, links: (layout) => links(layout || L()), state: () => S, spec: SPEC,
+    layoutObvious, layoutLinked, batch, geo: () => geo(),
   };
 })();
 </script>
